@@ -1,0 +1,48 @@
+Second Son scoped precise-readback barrier C-A-A-C decision record
+Date: 2026-08-21
+
+Source branch: perf/scoped-readback-barrier
+Source commit: 1d5d8b1239a6946171a52afd935526b96aac65c4
+Binary: /home/deck/Projects/shadPS4-sync-clean/build-deck/shadps4
+Binary SHA-256: aef133070ed110016934aec5f96fe3b594ee151f075d58b2659bdabc211a3905
+
+Fixed controls:
+- foreground Steam/Gamescope diagnostic shortcut
+- CUSA00223 legal local dump
+- precise-readback stats enabled, 128-request interval
+- global readback window 512 KiB
+- selected write-site window 0x809b1dfe:256 KiB
+- synchronous completion, batch limit 1
+- JobWorker CPUs 0,1,6,7
+- sleep-queue stats disabled
+- GPU performance high during each run, restored to auto after each finalized run
+
+Runs:
+C1 20260821-173540-fork selector=0 samples=1191 final600_fps_median=8.587520 final600_frametime_median_ms=116.448000 tail8_barrier_bytes=26671431680 tail8_full_barrier_bytes=26671431680 tail8_scope_pct=100.000000 tail8_finish_ms=1477.112000 tail8_submit_ms=62.618000 tail8_wait_ms=1414.373000 tail8_wall_ms=7354.909000 exit=0
+A1 20260821-174329-fork selector=1 samples=1099 final600_fps_median=9.054155 final600_frametime_median_ms=110.483500 tail8_barrier_bytes=177303488 tail8_full_barrier_bytes=33529430016 tail8_scope_pct=0.528800 tail8_finish_ms=2162.899000 tail8_submit_ms=80.701000 tail8_wait_ms=2082.060000 tail8_wall_ms=9713.543000 exit=0
+A2 20260821-174558-fork selector=1 samples=1023 final600_fps_median=8.632310 final600_frametime_median_ms=115.844000 tail8_barrier_bytes=197759104 tail8_full_barrier_bytes=37631787008 tail8_scope_pct=0.525511 tail8_finish_ms=2402.577000 tail8_submit_ms=75.735000 tail8_wait_ms=2326.707000 tail8_wall_ms=10703.875000 exit=0
+C2 20260821-174811-fork selector=0 samples=993 final600_fps_median=8.596815 final600_frametime_median_ms=116.322500 tail8_barrier_bytes=39462633472 tail8_full_barrier_bytes=39462633472 tail8_scope_pct=100.000000 tail8_finish_ms=2552.399000 tail8_submit_ms=89.642000 tail8_wait_ms=2462.615000 tail8_wall_ms=11669.251000 wrapper_exit=143
+
+Two-run averages and candidate delta:
+metric                         control average      candidate average    candidate delta
+final600_fps_median            8.592167             8.843232             +2.922022%
+final600_frametime_median_ms   116.385250           113.163750           -2.767962%
+tail8_barrier_bytes            33067032576          187531296            -99.432875%
+tail8_barrier_scope_pct        100.000000           0.527155             -99.472845%
+tail8_finish_ms                2014.755500          2282.738000          +13.300994%
+tail8_submit_ms                76.130000            78.218000            +2.742677%
+tail8_wait_ms                  1938.494000          2204.383500          +13.716292%
+tail8_wall_ms                  9512.080000          10208.709000         +7.323624%
+
+Correctness:
+- All four runs reached the same lit cannery tutorial scene.
+- Candidate and control screenshots show the same geometry, lighting, HUD, and Delsin model.
+- A live shadPS4 PipeWire stream was present at float32le stereo 48000 Hz.
+- No candidate assertion or emulator crash occurred.
+- C2's emulator ended after the requested exact-PID teardown and logged cache closure. Its Steam wrapper retained tee after the emulator disappeared, so the exact wrapper/tee pair was terminated to restore the GPU policy; the resulting 143 is harness cleanup, not an emulator assertion.
+
+Decision:
+- The mechanism is proven active: it reduced the synchronized Vulkan buffer range from the whole backing buffer to about 0.53% of that range.
+- It did not produce a repeatable frame-rate improvement. A1 was higher, but A2 was effectively control-level; whole-run medians were 9.98/9.99/9.99/9.99 FPS.
+- GPU submission time did not improve, and synchronous finish/wait totals were worse in the candidate average.
+- Reject as a performance change. Keep selector 0, close the draft PR without merging, and restore the accepted source/binary.

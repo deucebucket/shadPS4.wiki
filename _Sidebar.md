@@ -25,6 +25,8 @@
 - [Merged readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52)
 - [Rejected second-site window #53](https://github.com/deucebucket/shadPS4/issues/53)
 - [Closed unmerged multi-site draft #54](https://github.com/deucebucket/shadPS4/pull/54)
+- [Rejected scoped readback barrier #55](https://github.com/deucebucket/shadPS4/issues/55)
+- [Closed unmerged scoped-barrier draft #56](https://github.com/deucebucket/shadPS4/pull/56)
 
 ## Fork
 

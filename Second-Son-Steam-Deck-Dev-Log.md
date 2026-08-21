@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. A second caller-specific 256 KiB readback rule passed correctness—including scripted movement—but failed its C‑A‑A‑C performance gate and was not retained.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. An exact-range Vulkan readback barrier cut synchronized scope by 99.472845%, but its apparent average FPS gain did not replicate and synchronization totals worsened.
 
-The game is still **not playable**. The second-site candidate changed two-run median FPS by only +0.027681% and median frame time by −0.027699%, while its average tail-eight finish time rose 52.716159%. Issue #53 and draft PR #54 are closed without promotion or merge; the accepted single-site profile is restored.
+The game is still **not playable**. Issue #55 is closed not planned and draft PR #56 is closed unmerged. The scoped-barrier selector is restored to `0`, accepted source is restored, and the existing single-site profile remains selected.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the experiment added `0xb49827:256` to the accepted `0x809b1dfe:256` site rule, proved both rules activated, then measured a flat C‑A‑A‑C result.
-- **What it means:** multi-site selection is technically possible, but this second site is not useful enough to keep. The draft PR closed unmerged and the topic was pruned.
-- **Why:** a **caller-specific window** narrows downloads only for one exact emulated instruction. The candidate changed which requests arrived, but did not reduce visible frame cost reproducibly.
-- **What the next test proves — Unknown:** the next design needs a better causal target and must improve matched moving gameplay while keeping rendering, audio, input, and teardown correct.
+- **What happened — Proven:** the candidate narrowed buffer barriers to the copied-range envelope. A1 improved, A2 returned near control, and candidate finish/wait/wall totals were worse on average.
+- **What it means:** the mechanism is real and correct, but it is not a repeatable performance improvement. It remains only in the closed draft history.
+- **Why:** a **Vulkan barrier** orders GPU memory access. Even a tiny byte range can still wait for the same timeline point; scope fell to about 0.53% without reducing the expensive wait.
+- **What the next test proves — Unknown:** a future design must identify why finish/wait cost persists and reproduce an improvement in both candidate legs—not rely on one strong run.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1775,6 +1775,97 @@ The performance summaries below describe each full run; the compact comparison r
 
 Decision: **do not retain the multi-site mechanism or the `0xb49827:256` rule. Keep the accepted single-site profile.**
 
+## Exact-range readback barrier rejected — issue #55 / draft PR #56 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the opt-in candidate scoped each precise-readback Vulkan buffer barrier to the enclosing copied-range envelope instead of the entire backing buffer. The candidate average synchronized only 0.527155% of the full range, but its A1 performance increase did not repeat in A2.
+- **What it means:** the experiment successfully changed the intended mechanism, yet it did not prove a gameplay speedup. PR #56 is closed unmerged and the selector is restored off.
+- **Why:** a **barrier scope** is the byte range covered by an ordering rule; it is not the same as the amount of time spent waiting for the GPU. Candidate wait time rose 13.716292%, so shrinking scope did not remove the dominant synchronization.
+- **What the next test proves — Unknown:** before another barrier patch, instrumentation must explain whether dependency breadth, queue position, or another factor keeps the full timeline wait; any new candidate must improve both repeated foreground legs.
+
+### Scope and success condition
+
+The candidate and control used the same code path to calculate the copied-range envelope. Control synchronized the full backing buffer; candidate applied that envelope to the Vulkan barrier. Promotion required:
+
+1. the selected mechanism to be active and reduce barrier scope;
+2. identical correct rendering, live audio, clean emulator behavior, and restored GPU policy;
+3. a repeatable C‑A‑A‑C frame-rate/frame-time improvement supported—not contradicted—by synchronization counters.
+
+The mechanism and correctness gates passed. The repeated performance/synchronization gate failed.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | Candidate barrier scope averaged 0.527155%, down 99.472845% from control. | Exact tail-eight comparison |
+| **Proven** | A1 improved to 9.054155 median FPS, but A2 measured 8.632310—near the 8.59 FPS controls. | Final-600 medians |
+| **Proven** | Candidate finish, wait, and wall totals increased 13.300994%, 13.716292%, and 7.323624%. | Two-run tail-eight averages |
+| **Inference** | Barrier byte breadth is not the binding cause of the retained wait in this scene. | Scope collapsed while wait cost did not |
+| **Unknown** | Which remaining dependency or queue behavior keeps the wait expensive. | This experiment measured scope and timing, not the dependency graph |
+
+### Implementation and foreground conditions
+
+- Source commit: [`1d5d8b1239a6946171a52afd935526b96aac65c4`](https://github.com/deucebucket/shadPS4/commit/1d5d8b1239a6946171a52afd935526b96aac65c4)
+- Experimental binary: 374,288,288 bytes, SHA-256 `aef133070ed110016934aec5f96fe3b594ee151f075d58b2659bdabc211a3905`
+- [Draft PR #56](https://github.com/deucebucket/shadPS4/pull/56): 5 files, 92 insertions, 4 deletions; closed unmerged
+- Fixed path: foreground Steam/Gamescope diagnostic shortcut, 512 KiB global window, `0x809b1dfe:256`, synchronous completion, batch limit 1, workers `0,1,6,7`, readback counters on, sleep-queue counters off
+- Visual/audio result: candidate and control show the same lit cannery geometry, lighting, Delsin, HUD, and tutorial prompt; live output was float32le stereo at 48 kHz
+
+![Scoped-barrier candidate foreground HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-candidate-hud.png)
+
+![Full-barrier control foreground HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-control-hud.png)
+
+The screenshots are scene/correctness proof, not visual-quality or speed proof. Both show the same valid foreground state.
+
+### C‑A‑A‑C result
+
+The decision uses the final 600 samples for foreground pacing and each run's last eight complete readback intervals for barrier/timing evidence.
+
+| Run | Variant | Final-600 median FPS | Median frame time | Barrier scope | Exit interpretation |
+|---|---|---:|---:|---:|---|
+| `20260821-173540-fork` | C1 | 8.587520 | 116.448000 ms | 100.000000% | emulator/wrapper exit 0 |
+| `20260821-174329-fork` | A1 | 9.054155 | 110.483500 ms | 0.528800% | exit 0 |
+| `20260821-174558-fork` | A2 | 8.632310 | 115.844000 ms | 0.525511% | exit 0 |
+| `20260821-174811-fork` | C2 | 8.596815 | 116.322500 ms | 100.000000% | wrapper 143 after normal emulator teardown; not a crash |
+
+C2's emulator disappeared after the requested exact-PID teardown and logged cache closure. The retained `tee` process kept the Steam wrapper alive, so the wrapper/tee pair required exact cleanup and the wrapper reported 143. This is harness cleanup after the emulator was already gone—not an emulator assertion or crash.
+
+| Two-run average | Control | Candidate | Candidate delta |
+|---|---:|---:|---:|
+| Final-600 median FPS | 8.592167 | 8.843232 | +2.922022% |
+| Final-600 median frame time | 116.385250 ms | 113.163750 ms | −2.767962% |
+| Barrier bytes | 33,067,032,576 | 187,531,296 | −99.432875% |
+| Barrier scope | 100.000000% | 0.527155% | −99.472845% |
+| Finish time | 2,014.755500 ms | 2,282.738000 ms | +13.300994% |
+| Submit time | 76.130000 ms | 78.218000 ms | +2.742677% |
+| Wait time | 1,938.494000 ms | 2,204.383500 ms | +13.716292% |
+| Interval wall time | 9,512.080000 ms | 10,208.709000 ms | +7.323624% |
+
+Whole-run medians were 9.98, 9.99, 9.99, and 9.99 FPS for C1, A1, A2, and C2. The +2.922022% final-600 average is not promotion evidence because it depends on A1; A2 was effectively control-level. Meanwhile, submit did not improve and finish/wait/wall totals worsened.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Candidate HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-candidate-hud.png) | 1,520,510 bytes | `b0d939bf32bf267467db338c960f3c39f9ee04c28f5695b904d3bbc06e0a3e4f` |
+| [Control HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-control-hud.png) | 1,521,780 bytes | `fd0be635b9b7fb4200a7c5809f5a4ead7db052bddd5bc68bb39f3d1c5c01af13` |
+| [Exact C‑A‑A‑C comparison and decision record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-comparison.txt) | 3,990 bytes | `f8b5039fb59538337044109b07a7bf255e3ceed58a3efe8e4e115761a7d10b0e` |
+
+### Decision and completion snapshot
+
+- [Issue #55](https://github.com/deucebucket/shadPS4/issues/55): closed not planned
+- [Draft PR #56](https://github.com/deucebucket/shadPS4/pull/56): closed unmerged; [exact result](https://github.com/deucebucket/shadPS4/pull/56#issuecomment-5376228856)
+- Topic branch: pruned locally/remotely
+- Scoped-barrier selector: restored to `0`
+- Safe runtime profile: `0x809b1dfe:256`; readback statistics `1`; sleep-queue statistics `0`; workers `0,1,6,7`
+- Accepted source: `b962c584cd54b3292e1059f8a4e4daac02c67661`
+- Accepted-source `sync-clean` rebuild: 374,276,520 bytes, SHA-256 `820bc149c13cdc676cb68ea8cc3fd23bc1bd315167c24d972f00d67c8ffa5576`
+- Stable `deck-runtime`: clean/synchronized at `b962c584cd54b3292e1059f8a4e4daac02c67661`, selected binary SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`
+- Runtime after completion: GPU `auto`; no emulator running
+
+Decision: **do not retain exact-range barriers. Preserve the full-barrier control until a new design explains and reduces finish/wait cost reproducibly.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1820,6 +1911,7 @@ Decision: **do not retain the multi-site mechanism or the `0xb49827:256` rule. K
 - [Issue #50](https://github.com/deucebucket/shadPS4/issues/50) closed completed after the normal Steam shortcut was corrected to AppID `4064678006` and its stable wrapper reached foreground gameplay under launch ID `17457659104574046208`; host-only, with no source PR.
 - [Issue #51](https://github.com/deucebucket/shadPS4/issues/51) closed not planned after a valid counters-on/off pair measured identical 8.594 median FPS; [PR #52](https://github.com/deucebucket/shadPS4/pull/52) kept and merged the independently useful validated launcher-profile fix at `b962c584cd54b3292e1059f8a4e4daac02c67661`.
 - [Issue #53](https://github.com/deucebucket/shadPS4/issues/53) closed not planned and [draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) closed unmerged after the second-site 256 KiB candidate passed correctness but changed median FPS by only +0.027681% across the C‑A‑A‑C average.
+- [Issue #55](https://github.com/deucebucket/shadPS4/issues/55) closed not planned and [draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) closed unmerged after exact-range barriers cut scope 99.472845% but failed to reproduce the A1 FPS gain and worsened finish/wait totals.
 
 ## Current work map
 
@@ -1867,6 +1959,8 @@ Decision: **do not retain the multi-site mechanism or the `0xb49827:256` rule. K
 | [Readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52) | Merged | Environment/file/default resolution fixed and verified in true-off foreground smoke |
 | [Second-site window issue #53](https://github.com/deucebucket/shadPS4/issues/53) | Closed; not planned | Correctness passed; C‑A‑A‑C performance stayed flat |
 | [Multi-site draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) | Closed; unmerged | Second rule rejected and topic pruned; safe single-site profile restored |
+| [Scoped-barrier issue #55](https://github.com/deucebucket/shadPS4/issues/55) | Closed; not planned | Mechanism active; benefit failed replication |
+| [Scoped-barrier draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) | Closed; unmerged | Exact-range barrier rejected; selector restored `0` |
 
 ### RR — Really Readable rundown
 
@@ -1883,10 +1977,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the main shortcut/profile routing is fixed, but neither counters off nor a second caller-specific 256 KiB rule produced a promotion-worthy performance result.
-- **What it means:** counters stay on and only the accepted `0x809b1dfe:256` rule remains selected. Performance is still approximately 9–10 FPS in the measured scene and is not playable.
-- **Why:** correct mechanics and lower request rate do not equal a speedup. The second-site candidate left frame pacing flat while its sampled finish time increased.
-- **What the next test proves — Unknown:** broader moving gameplay must validate the accepted site and provide a better causal target before another readback mechanism is implemented.
+- **What happened — Proven:** profile routing works, but counters-off, a second caller window, and exact-range barriers all failed their promotion rules. The latest barrier candidate reduced scope without reducing synchronization cost.
+- **What it means:** counters stay on, the scoped-barrier selector stays `0`, and only the accepted `0x809b1dfe:256` site remains selected. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** smaller barrier bytes do not remove the GPU timeline dependency. A1 improved, A2 did not, and average finish/wait time increased.
+- **What the next test proves — Unknown:** instrumentation must identify what retains the wait before another barrier design; broader moving gameplay still must validate the accepted site.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -1896,6 +1990,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 6. Preserve the main shortcut name, executable, and start directory. If the name or executable changes, recompute the AppID and verify Gamescope/Steam ownership again before interpreting the launch.
 7. Keep `readback-stats.txt=1` for development evidence. The validated off switch remains available for controlled diagnostics, but the current A/B rejects it as a performance profile.
 8. Do not restore `0xb49827:256` or the closed multi-site draft. Any successor must isolate a stronger causal target and show repeatable matched foreground improvement.
+9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
 
 ## How to reproduce benchmarks
 
