@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The result is still **not playable**. The latest foreground-tested diagnostic source reached **8.59 FPS median / 116.43 ms median frame time** over 3,048 samples. That source tree merged unchanged into `8d1a5ba8`; the relinked merged-identity binary has no separate foreground run. Correct rendering and controls at 8.59 FPS prove reachability and diagnostic compatibility, not beautiful or playable performance.
+The result is still **not playable**. The latest matched worker-placement A/B measured **9.91 FPS / 100.92 ms** with the retained `0,1,6,7` worker mask and **8.57 FPS / 116.63 ms** with CPU 3 added. Both runs rendered the same controllable scene correctly, but the candidate slowed gameplay and was rejected.
 
-The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. Merged PR #38 now measures the sleep-queue hotspot without changing lock behavior: its selected tail concentrated nearly all classified contended ownership and owner-off-CPU time in job workers. Precise GPU readbacks remain highly amplified, so the new evidence narrows one next experiment without removing the other emulator costs.
+The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. Merged PR #40 adds only an opt-in validated worker-mask selector and records the failed CPU-3 experiment; the safe four-CPU mask remains the default. Precise GPU readbacks remain highly amplified, so the scheduling result does not remove the other emulator costs.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the current merged `deck-second-son` runtime contains opt-in sleep-queue ownership diagnostics, while the selected spin-lock behavior remains unchanged. The exact tested source reached visible, controllable gameplay and automatically produced auditable summaries.
-- **What it means:** access, visuals, controls, and audio work at the measured checkpoint, and the counters now point to worker-owner preemption rather than another broad lock replacement. Gameplay speed nevertheless remains far below the target.
-- **Why:** an **emulator** recreates PS4 hardware behavior in software. Keeping the GPU clock ready helps bursty work, but a descheduled worker can still hold a lock while other guest threads wait; precise GPU readbacks remain a separate measured cost.
-- **What the next test proves — Unknown:** a bounded worker-placement A/B must reduce off-CPU lock ownership and waiting while preserving or improving the same foreground checkpoint. It must not confuse diagnostic visibility with a speedup.
+- **What happened — Proven:** the CPU-3 candidate reduced worker off-CPU time per aggregate wall second from 63.984 to 22.522 ms/s, but median FPS fell from 9.91 to 8.57 and median frame time rose from 100.92 to 116.63 ms.
+- **What it means:** access, visuals, controls, and audio still work, but the fifth worker slot is not an optimization. The safe worker mask remains `0,1,6,7`, and gameplay remains far below the target.
+- **Why:** an **emulator** recreates PS4 hardware behavior in software. A lower **owner off-CPU rate** means workers spent less normalized time descheduled while holding a lock, but frame delivery is the acceptance gate. CPU 3 sharing a physical core with the CPU-2 GPU communication thread is the likely explanation for the tradeoff; this is an **inference**.
+- **What the next test proves — Unknown:** another placement must lower waiting while matching or improving the same foreground checkpoint. It must not confuse one improved counter with a speedup.
 
 ## Known-good baseline — 2026-08-20
 
@@ -760,7 +760,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | **Proven** | The diagnostic path builds, runs, and automatically emits exact summaries. | Clean 2,294-step build, exit 0; [performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-performance-summary.txt); [sleep-queue summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-summary.txt) |
 | **Proven** | Job workers dominate measured contended ownership and owner-off-CPU time in the selected eight-interval tail. | 28,412/28,648 contentions and 4,098.541/4,104.482 ms |
 | **Inference** | Worker scheduling/preemption is the strongest bounded next target. | 96.373% of sampled hold time was off CPU; placement has not yet been changed |
-| **Unknown** | Whether worker placement improves gameplay rather than merely moving contention. | No worker-placement A/B exists yet |
+| **Resolved later** | The first worker-placement candidate moved contention but did not improve gameplay. | [Issue #39 / PR #40 result](#rejected-fifth-worker-cpu--issue-39--merged-pr-40--2026-08-21) |
 
 ### Exact foreground result
 
@@ -865,11 +865,11 @@ The final merged binary is byte-identical in:
 - Emulator process: not running
 - Upstream remains fetch-only and untouched.
 
-That `0` / `auto` / no-emulator state was the verified PR #38 completion snapshot. The next foreground experiment is now active under open [issue #39](https://github.com/deucebucket/shadPS4/issues/39) and draft-unmerged [PR #40](https://github.com/deucebucket/shadPS4/pull/40); it temporarily selects sleep-queue statistics `1` and the GPU `high` profile. Those temporary test settings are **not accepted** and do not supersede this baseline.
+That `0` / `auto` / no-emulator state was the verified PR #38 completion snapshot. Issue #39's later foreground A/B temporarily selected sleep-queue statistics `1` and GPU `high`; the test is now complete, the candidate is rejected, and those temporary test settings were not accepted.
 
 Decision: **merged as behavior-neutral, opt-in diagnostic infrastructure**. The evidence identifies a bounded worker-placement experiment; it does not claim a performance improvement.
 
-### PR #38 completion baseline and active-test caveat
+### PR #38 completion baseline and later-test caveat
 
 - CMake flag: `ENABLE_USERFAULTFD=OFF`
 - `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
@@ -886,7 +886,81 @@ Decision: **merged as behavior-neutral, opt-in diagnostic infrastructure**. The 
 - Live SteamOS `GpuPerformanceLevel`: restored to `auto`
 - Upstream: fetch-only and untouched
 
-The list above records the verified PR #38 completion baseline. While issue #39 / draft PR #40's foreground A/B is active, the diagnostic worktree and temporary session settings may differ; no result or promotion is claimed here.
+The list above records the verified PR #38 completion baseline. Issue #39 / PR #40 subsequently used temporary foreground diagnostic settings; the completed result is documented below and does not promote the rejected CPU-3 mask.
+
+## Rejected fifth worker CPU — issue #39 / merged PR #40 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the matched foreground A/B added CPU 3 to the four-CPU worker mask. Worker off-CPU time per aggregate wall second fell **64.8%**, from 63.984 to 22.522 ms/s, but median FPS fell **13.5%**, from 9.91 to 8.57, and median frame time worsened **15.6%**, from 100.92 to 116.63 ms.
+- **What it means:** the fifth slot changed the intended scheduler pressure, but it made the game slower. The candidate `0,1,3,6,7` mask is rejected; `0,1,6,7` remains selected.
+- **Why — Proven:** **worker off-CPU rate** divides worker-owned off-CPU milliseconds by the aggregate wall time represented by the selected diagnostic intervals. This normalizes runs of different lengths. A lower rate is evidence that scheduling pressure changed, but it is not a speedup when foreground frames arrive more slowly.
+- **Why — Inference:** CPU 3 shares a physical core with the CPU-2 `shadPS4:GpuComm` thread, so the extra worker may have competed with latency-sensitive GPU communication. The topology makes that a plausible explanation, but this experiment did not directly prove the causal mechanism.
+- **What the next test proves — Unknown:** another mask must avoid that suspected sibling conflict, reduce the targeted wait, and match or improve FPS and frame time while preserving the same visuals, audio, controls, and stability.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | Both masks reached the same correctly rendered foreground Fish Cannery view and exited cleanly. | Matched screenshots and exit-0 runs |
+| **Proven** | Adding CPU 3 reduced the normalized worker off-CPU rate but regressed median FPS and frame time. | Exact performance and sleep-queue summaries below |
+| **Inference** | Sharing CPU 3's physical core with the CPU-2 GPU communication thread likely caused the tradeoff. | Deck CPU topology plus the direction of the matched result; no direct causal trace |
+| **Unknown** | Whether another non-conflicting worker placement can reduce waiting and improve gameplay. | No accepted successor A/B yet |
+
+### Matched foreground A/B
+
+| Metric | Control `0,1,6,7` | Candidate `0,1,3,6,7` | Result |
+|---|---:|---:|---:|
+| Run | `20260821-142141-fork` | `20260821-142512-fork` | Both exit 0 |
+| MangoHud samples | 1,739 | 1,944 | Exact retained summaries |
+| Median FPS | **9.91** | **8.57** | **−13.5%** |
+| Median frame time | **100.92 ms** | **116.63 ms** | **+15.6%** |
+| FPS 1% low | 7.43 | 7.30 | Lower |
+| Worker-owned off-CPU time | 3,926.670 ms | 1,459.799 ms | Lower |
+| Aggregate interval wall time | ~61.369 s | ~64.818 s | Normalization base |
+| Worker off-CPU rate | **63.984 ms/s** | **22.522 ms/s** | **−64.8%** |
+| Wait share | 64.469% | 18.715% | Lower |
+
+The lower wait figures prove the selector affected the intended scheduling signal. The slower frame result fails the performance gate, so they do not justify selecting the candidate.
+
+#### Control — retained mask
+
+![Foreground Fish Cannery control with worker CPUs 0,1,6,7](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg)
+
+- Screenshot: [JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg), 122,729 bytes, SHA-256 `17496f3a98cea3251bd6dbfcd5538b5d856eb8baebe9f0a02d6097583d449067`
+- [Performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-performance-summary.txt), 1,068 bytes, SHA-256 `42cd8e58a0ae0f645be36973ed8012bcb78f8fbf8f0cabf00631acff98a04f36`
+- [Sleep-queue summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-sleepq-summary.txt), 647 bytes, SHA-256 `99e58da839f5f651dd0cd8bbb40b94c72a0a4b6ce18385327476bb99677ecee5`
+- [System record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-system.txt), 5,255 bytes, SHA-256 `2d45a3a5700c3d8a68cf6403d28d918745cbca52a314a0a13bc56936eb2db478`
+
+#### Candidate — rejected CPU-3 mask
+
+![Foreground Fish Cannery candidate with worker CPUs 0,1,3,6,7](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-foreground.jpg)
+
+- Screenshot: [JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-foreground.jpg), 120,659 bytes, SHA-256 `1e0f579235b593322515d787f01a91782dba1a81115d822dc2a1c5f13fc3457b`
+- [Performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-performance-summary.txt), 1,068 bytes, SHA-256 `c5a73c43be052c3d8dfa5bfebb4b7727f3d3bcf6339db93e3da763da13fbe165`
+- [Sleep-queue summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-sleepq-summary.txt), 646 bytes, SHA-256 `3166cb240f764b75147ed31abde5c990992c5d933f161690f1e951179d989eef`
+- [System record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-system.txt), 5,257 bytes, SHA-256 `947929789780acef97574dde555ce59a51f8125f11dd13b14f024175ba829ba0`
+
+The screenshots are proof of scene correctness and reachability, not proof that the candidate is faster. The retained summaries supply the performance decision.
+
+### Source, review, and final state
+
+- Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4)
+- [Issue #39](https://github.com/deucebucket/shadPS4/issues/39): closed completed
+- [PR #40](https://github.com/deucebucket/shadPS4/pull/40): reviewed and merged
+- [Final review proof](https://github.com/deucebucket/shadPS4/pull/40#issuecomment-5374344030)
+- Source commits: `dd69c99bfb7bb0564961cf4ef5dd6d8e6362c978`, `a4b0b5146bec1daf7b37cf1ca53d09db314f0be4`
+- Merge commit: `5576edbb39f041dc8e79e8e3110601032e7214e8`
+- Merged behavior: opt-in validated worker-mask selection plus the negative-result record; the rejected mask is not the default
+- Selected worker mask: `0,1,6,7`
+- Sleep-queue statistics: `0` at rest
+- Live SteamOS GPU property: restored to `auto`
+- Emulator: not running
+- Stable source worktree: clean and synchronized at the merge
+- Topic branch: pruned locally and remotely
+- Upstream: fetch-only and untouched
+
+Decision: **merge the reusable fail-closed selector and the negative-result record; reject the CPU-3 candidate.** This is not a performance win.
 
 ## Chronological progress
 
@@ -924,6 +998,7 @@ The list above records the verified PR #38 completion baseline. While issue #39 
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) closed unmerged after preserving the rejected lock-replacement A/B as historical evidence.
 - [PR #38](https://github.com/deucebucket/shadPS4/pull/38) merged opt-in, behavior-neutral sleep-queue ownership diagnostics at `8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`; issue #25 closed completed after clean-build and foreground proof.
+- [PR #40](https://github.com/deucebucket/shadPS4/pull/40) merged the opt-in validated worker-mask selector and negative-result record at `5576edbb39f041dc8e79e8e3110601032e7214e8`; issue #39 closed completed after the CPU-3 candidate reduced worker off-CPU rate 64.8% but regressed median FPS 13.5%.
 
 ## Current work map
 
@@ -955,8 +1030,8 @@ The list above records the verified PR #38 completion baseline. While issue #39 
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Closed; completed | Worker ownership, off-CPU hold, and hot-bucket evidence captured |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Closed; not merged | Historical A/B harness; every sleeping variant regressed |
 | [Sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) | Merged | Opt-in counters and automatic summary; default lock path unchanged |
-| [Worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) | Open | Foreground A/B active; temporary settings are not accepted |
-| [Worker-placement draft PR #40](https://github.com/deucebucket/shadPS4/pull/40) | Draft; unmerged | Candidate under test; no result or promotion claimed |
+| [Worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) | Closed; completed | CPU-3 candidate rejected after matched foreground regression |
+| [Worker-placement PR #40](https://github.com/deucebucket/shadPS4/pull/40) | Merged | Opt-in validated selector and negative record; safe default retained |
 
 ### RR — Really Readable rundown
 
@@ -973,14 +1048,14 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks, and merged PR #38 now measures sleep-queue ownership without changing the lock path. Its last eight intervals put 28,412 of 28,648 classified contentions and 4,098.541 of 4,104.482 owner-off-CPU milliseconds on workers.
-- **What it means:** the host clock instability is guarded, and the sleep-queue investigation now has a bounded worker-placement target. This remains diagnostic evidence; it does not make the current 8–10 FPS class playable.
-- **Why:** worker-owned locks can stall waiters when their owner is descheduled. Separately, a **scheduler completion** still waits for a GPU timeline point whenever a prepared readback request needs a GPU-to-CPU download.
-- **What the next test proves — Unknown:** a worker-placement A/B must reduce off-CPU hold and wait share while preserving or improving matched FPS. Readback instrumentation must independently identify overlapping requests that retain distinct downloads after preparation.
+- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks, and the first bounded worker-placement A/B reduced the targeted off-CPU rate but made foreground gameplay slower.
+- **What it means:** the host clock instability is guarded, but CPU 3 is not a useful fifth worker slot. This negative scheduling result does not make the current 8–10 FPS class playable.
+- **Why:** worker-owned locks can stall waiters when their owner is descheduled, but moving workers can also compete with another latency-sensitive thread. Separately, a **scheduler completion** still waits for a GPU timeline point whenever a prepared readback request needs a GPU-to-CPU download.
+- **What the next test proves — Unknown:** another worker mask must avoid the suspected sibling conflict and improve matched FPS, not merely reduce off-CPU time. Readback instrumentation must independently identify overlapping requests that retain distinct downloads after preparation.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Instrument whether overlapping requests retain separate dirty downloads after preparation. Do not retry simple queue-level batching based only on outstanding depth.
-3. Run a bounded worker-placement A/B using the merged PR #38 counters. Require lower worker-owner off-CPU time and wait share plus matched or improved foreground FPS; do not change the selected spin lock.
+3. Keep the selected worker mask `0,1,6,7`. Do not promote CPU 3; any successor must lower waiting and match or improve foreground FPS without changing the selected spin lock.
 4. Repeat the GPU-session policy in longer and later gameplay scenes, and capture the same controllable cannery checkpoint with each matched emulator successor, retaining foreground screenshots plus relevant MangoHud, clock, guard, and timing evidence.
 5. Require correct rendering and process completion before interpreting performance; measurement code alone is not a speedup.
 

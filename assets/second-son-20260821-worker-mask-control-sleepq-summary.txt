@@ -1,0 +1,9 @@
+log=/home/deck/Games/shadPS4-second-son/runs/20260821-142141-fork/console.log
+intervals=8/22
+acquisitions=131076 acquisition_rate=2135.857 contention_pct=22.771
+wait_total_ms=39564.137 wait_share_pct=64.469 wait_max_ms=24.825
+timed_holds=30253 off_cpu_total_ms=3933.599 sampled_off_cpu_share_pct=96.404 off_cpu_holds_over_50us=2074
+contention_owners=unknown:0.0,main:303.0,workers:29544.0,movie:0.0,other:0.0
+contention_waiters=unknown:0.0,main:3180.0,workers:26667.0,movie:0.0,other:0.0
+off_cpu_owner_ms=unknown:0.0,main:6.931,workers:3926.67,movie:0.0,other:0.0
+reported_hot_buckets=298:129881acq/29847cont/0ch/0x7fae6407cab0wc/39564.137wait_ms

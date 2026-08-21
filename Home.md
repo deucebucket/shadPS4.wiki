@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on the current merged `deck-second-son` branch. It is still not playable.** The latest sleep-queue diagnostic source reached **8.59 FPS median / 116.43 ms median frame time** over 3,048 samples. Together with the earlier 8.57 postmerge GPU-high run and 9.97/9.96 governor A/B, this remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
+**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on this fork. It is still not playable.** The latest matched worker-placement A/B measured **9.91 FPS / 100.92 ms** with the retained `0,1,6,7` mask and **8.57 FPS / 116.63 ms** after adding CPU 3. The candidate reduced the targeted worker off-CPU rate but made gameplay slower, so it was rejected. This remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
 
-![Foreground Fish Cannery gameplay with merged sleep-queue diagnostic source](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-clean-foreground.jpg)
+![Foreground Fish Cannery gameplay with the retained worker mask](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg)
 
-The retained run reached real controllable Fish Cannery gameplay with correct geometry, lighting, UI, controls, and audio on tested source `81c84705723748a5d2cc20f2234d1ede296b263d`, whose source tree merged unchanged through PR #38. The screenshot above proves the visible scene, Delsin, lighting, UI, and right-stick prompt; its SHA-256 is `07623acdda2441105f42e81db0341da66e97130a96fc9b6517799324a9d3209a`. The final merged-identity binary has no separate foreground run, and this evidence proves correctness/reachability—not an FPS win.
+Both runs reached the same visible Fish Cannery checkpoint with correct geometry, lighting, and UI. The control screenshot above is 122,729 bytes with SHA-256 `17496f3a98cea3251bd6dbfcd5538b5d856eb8baebe9f0a02d6097583d449067`. It proves foreground rendering and reachability; the matched measurements—not the screenshot alone—reject the CPU-3 candidate.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** [PR #38](https://github.com/deucebucket/shadPS4/pull/38) merged opt-in sleep-queue ownership diagnostics without changing the selected spin-lock behavior. In the final eight measured intervals, workers owned 28,412 of 28,648 classified contentions and 4,098.541 of 4,104.482 measured owner-off-CPU milliseconds.
-- **What it means:** the sleep-queue work now has a specific worker-placement target instead of another broad lock replacement. The counters are diagnostic infrastructure, not a performance improvement.
-- **Why:** a **sleep queue** parks a thread until a condition changes. **Owner off CPU** means the sampled thread still owned the protecting lock while it was not executing, forcing other threads to wait. The measurements concentrated this behavior in workers and hashed bucket 298.
-- **What the next test proves — Unknown:** a bounded worker-placement A/B must reduce worker-owned off-CPU time and wait share while preserving or improving foreground FPS, visuals, audio, controls, and stability.
+- **What happened — Proven:** [issue #39](https://github.com/deucebucket/shadPS4/issues/39) compared the retained worker mask `0,1,6,7` with `0,1,3,6,7`. Adding CPU 3 reduced worker off-CPU time per aggregate wall second by **64.8%**, but median FPS fell **13.5%** and median frame time worsened **15.6%**.
+- **What it means:** the fifth worker slot changed the intended scheduling pressure, but it did not make the game faster. The CPU-3 candidate is rejected and the four-CPU mask remains selected.
+- **Why:** **owner off CPU** means a worker still held a lock while the operating system was not running it. Reducing that number is useful only if frames also arrive faster. CPU 3 sharing a physical core with the CPU-2 GPU communication thread is the likely tradeoff, but that explanation is an **inference**, not a proven cause.
+- **What the next test proves — Unknown:** another placement candidate must lower the targeted wait without competing with a latency-sensitive emulator thread, and must match or improve foreground FPS, frame time, visuals, audio, controls, and stability.
 
 ## Current merged runtime and safe selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** PR #38 merged tested commits `8e5552bb58f0471c13422a52206cbf092f1b1aaf` and `81c84705723748a5d2cc20f2234d1ede296b263d` at [`8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`](https://github.com/deucebucket/shadPS4/commit/8d1a5ba8043f2edf02f4ce9a578872d2308f8b92). Issue [#25](https://github.com/deucebucket/shadPS4/issues/25) is closed completed.
-- **What it means:** `deck-second-son` now contains behavior-neutral, opt-in ownership counters and an automatic sleep-queue summary. The disabled/default lock path remains unchanged.
-- **Why:** the exact summaries distinguish acquisition volume, contention, wait time, lock-owner class, owner-off-CPU time, and hot buckets, giving a safer basis for one bounded scheduling experiment.
-- **What the next test proves — Unknown:** the merged-identity binary still needs its own foreground run if exact binary identity—not identical source behavior—is the claim under test. A separate worker-placement candidate must then beat a matched control before changing behavior.
+- **What happened — Proven:** [PR #40](https://github.com/deucebucket/shadPS4/pull/40) merged commits `dd69c99bfb7bb0564961cf4ef5dd6d8e6362c978` and `a4b0b5146bec1daf7b37cf1ca53d09db314f0be4` at [`5576edbb39f041dc8e79e8e3110601032e7214e8`](https://github.com/deucebucket/shadPS4/commit/5576edbb39f041dc8e79e8e3110601032e7214e8). Issue #39 is closed completed.
+- **What it means:** `deck-second-son` now has an opt-in, validated worker-mask selector and a permanent negative-result record. It does **not** select the rejected CPU-3 mask.
+- **Why:** keeping the selector makes future placement tests reproducible while the safe default remains unchanged.
+- **What the next test proves — Unknown:** any new mask must beat `0,1,6,7` in a matched foreground A/B; a lower diagnostic wait number alone is not enough.
 
-PR #38 completion baseline: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`; the stable merged binary is 374,261,256 bytes with SHA-256 `bfa709562063af7ade622030e05c6d4f2985da8357d580c27da1970c3fe2caf4`; CPU governor `powersave`; sleep-queue statistics `0` at rest; lock `spin`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback window `512` KiB; GPU property restored to `auto`; no emulator running. This snapshot was verified before the next test activated. Open [issue #39](https://github.com/deucebucket/shadPS4/issues/39) / draft-unmerged [PR #40](https://github.com/deucebucket/shadPS4/pull/40) temporarily select sleep-queue statistics `1` and the GPU `high` profile for their foreground A/B; that temporary state is **not accepted** and does not supersede the PR #38 baseline. Upstream remains fetch-only and untouched.
+Current safe selection: `deck-second-son` is at merge `5576edbb39f041dc8e79e8e3110601032e7214e8`; worker CPUs `0,1,6,7`; CPU governor `powersave`; sleep-queue statistics `0`; lock `spin`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback window `512` KiB; live GPU property restored to `auto`; no emulator running. The available stable binary remains the previously documented PR #38 merged build; no separate foreground or binary-identity claim is made for the PR #40 merge. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -51,14 +51,14 @@ PR #38 completion baseline: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4c
 - [Completed sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — worker ownership and hot-bucket evidence captured
 - [Closed-unmerged sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — historical harness; sleeping variants rejected
 - [Merged sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) — opt-in counters and automatic summary
-- [Active worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [draft PR #40](https://github.com/deucebucket/shadPS4/pull/40) — temporary foreground A/B, not accepted
+- [Completed worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [merged PR #40](https://github.com/deucebucket/shadPS4/pull/40) — CPU-3 candidate rejected; safe default retained
 
 ## Snapshot
 
 | Area | State | Evidence |
 |---|---|---|
-| Rendering | Correct controllable cannery gameplay is visible on PR #38's tested source tree | [Current screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-clean-foreground.jpg) |
-| Performance | **8–10 FPS class; still not playable** | PR #38 diagnostic run reached 8.59; this is not an FPS-win claim |
+| Rendering | Correct controllable cannery gameplay is visible in both worker-mask runs | [Control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg) / [CPU-3 candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-foreground.jpg) |
+| Performance | **8–10 FPS class; still not playable** | Worker-mask control 9.91 FPS; rejected candidate 8.57 FPS |
 | GPU session policy | Merged: verified `high` during the dedicated run, exact initial value restored afterward | [Issue #35 final proof](https://github.com/deucebucket/shadPS4/issues/35#issuecomment-5373347883) |
 | CPU governor | Keep `powersave`; `performance` changed median FPS by only +0.10% | [Issue #37 result](https://github.com/deucebucket/shadPS4/issues/37#issuecomment-5373429526) |
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
@@ -71,13 +71,13 @@ PR #38 completion baseline: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4c
 | Bounded batch2 | Rejected: only 1 of 3,905 finishes eliminated (0.026%); 6.66 FPS | [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) / [PR #34](https://github.com/deucebucket/shadPS4/pull/34) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Sleep-queue evidence | Merged opt-in diagnostics: 21.858% contention and 96.373% sampled hold time off CPU in the selected tail | [PR #38 review proof](https://github.com/deucebucket/shadPS4/pull/38#issuecomment-5374210075) |
-| Next bounded experiment | Worker-placement A/B is active under issue #39 / draft PR #40; not accepted or claimed as a win | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40](https://github.com/deucebucket/shadPS4/pull/40) |
+| Worker placement | CPU-3 candidate rejected: off-CPU rate −64.8%, but median FPS −13.5% | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40 review](https://github.com/deucebucket/shadPS4/pull/40#issuecomment-5374344030) |
 
 ## Next gates
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, the 512 KiB window, the original spin lock, sleep-queue statistics disabled at rest, the CPU `powersave` governor, and the dedicated GPU `high` profile selected; require verified GPU restoration and do not add a CPU-governor override.
 2. Before another batch design, instrument whether two overlapping requests retain separate dirty downloads after preparation; simple queue-level batch2 is rejected.
-3. Use merged PR #38 for one bounded worker-placement A/B. Require lower worker-owner off-CPU time and wait share plus matched or improved foreground FPS; do not change the lock implementation.
+3. Keep worker mask `0,1,6,7`. Do not select the rejected CPU-3 mask; any successor must reduce waiting **and** match or improve the foreground control.
 4. Re-test any successor against its matched foreground control; do not treat measurement code, lower CPU use, or an invalid high-FPS overlay as a speed win.
 5. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) closed and unmerged; every sleeping-lock variant regressed the matched checkpoint.
 
@@ -85,7 +85,7 @@ The dev log is updated after material foreground tests, benchmark decisions, and
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the fork now has merged readback and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for smaller readback windows, sleeping locks, and the CPU performance governor.
+- **What happened — Proven:** the fork now has merged readback and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for smaller readback windows, sleeping locks, the CPU performance governor, and the CPU-3 worker mask.
 - **What it means:** progress is judged by repeatable foreground gameplay, not by whether the game merely opens or whether CPU use drops.
 - **Why:** a change can make one frame look correct—or show a cooler CPU—while making gameplay slower, so screenshots, FPS, frame time, and work counters must be read together.
-- **What the next test proves — Unknown:** a bounded worker-placement candidate must reduce the newly measured off-CPU ownership/waiting and improve the same cannery checkpoint without breaking lighting, geometry, audio, controls, or stability.
+- **What the next test proves — Unknown:** any new placement must avoid the rejected CPU-3 tradeoff and improve the same cannery checkpoint without breaking lighting, geometry, audio, controls, or stability.
