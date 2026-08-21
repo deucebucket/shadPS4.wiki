@@ -10,7 +10,21 @@ The result is still **not playable**: the current reproducible baseline is appro
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
+### RR — Really Readable rundown
+
+- **What happened:** the emulator reaches visible, controllable gameplay through the same Steam Gaming Mode path the owner uses.
+- **What it means:** the current milestone is genuine gameplay, but performance—not access—is the blocking problem.
+- **Why:** an **emulator** recreates PS4 hardware behavior in software. Correctness can require expensive synchronization that a native PC game would not need.
+- **What the next test proves:** instrumentation must identify which correctness waits cost the most before code is changed again.
+
 ## Known-good baseline — 2026-08-20
+
+### RR — Really Readable rundown
+
+- **What happened:** the known-good build drew the cannery correctly and averaged 6.22 frames per second during a matched one-minute window.
+- **What it means:** this is the control result every new build must beat while keeping the same picture and gameplay behavior.
+- **Why:** **FPS** counts completed frames each second; **frame time** measures how long one frame takes. Lower 1%/0.1% FPS and high p95/p99 frame times expose the worst stutters that an average can hide.
+- **What the next test proves:** a useful optimization must raise typical and low FPS, reduce long frame-time tails, and preserve correct rendering.
 
 - Run bundle: `20260820-233008-fork`
 - Source: [`cd0144d111f43b42525b9a8588ae2a8e90acbee6`](https://github.com/deucebucket/shadPS4/commit/cd0144d111f43b42525b9a8588ae2a8e90acbee6)
@@ -47,6 +61,13 @@ Screenshot SHA-256: `4d067adc2a8d6f981e85c487bf0a35998fcac5e1143b45c92031a0ea03d
 
 ## Rejected async writeback prototype — 2026-08-21
 
+### RR — Really Readable rundown
+
+- **What happened:** a prototype tried to prepare frequently needed GPU data earlier, but average speed fell from 6.22 to 1.80 FPS.
+- **What it means:** the idea added more waiting than useful overlap, so it was turned off and never promoted.
+- **Why:** **asynchronous writeback** is meant to copy data while other work continues. Here the lower CPU/GPU use alongside 558 ms frames shows that work was mostly blocked rather than running in parallel.
+- **What the next test proves:** counters must first show which pages truly repeat and whether a proposed path removes a wait instead of adding another fence or completion point.
+
 - Run bundle: `20260821-005253-fork`
 - Experiment: repeated-page asynchronous writeback prefetch
 - Scene and measurement method: same cannery gameplay class, screenshot-aligned ~60-second window, 599 samples
@@ -71,6 +92,13 @@ Screenshot SHA-256: `7d5edb64d8e3aab3eb6baf413863378963eaba7551de0e6c71c0fac9b8d
 The image remained correct, but the much longer frame times and reduced utilization indicate additional serialization or waiting rather than useful overlap. The shortcut was restored to the known-good binary. Full experiment details and the decision are recorded in the [issue #11 test comment](https://github.com/deucebucket/shadPS4/issues/11#issuecomment-5365848711).
 
 ## Chronological progress
+
+### RR — Really Readable rundown
+
+- **What happened:** the fork fixed memory cleanup, a stencil correctness bug, Deck audio/control details, CPU thread placement, and reliable Deck/Gamescope detection.
+- **What it means:** several independent blockers between launch and controllable gameplay have already been removed.
+- **Why:** the **runtime detector** is a small launch-time check that confirms the machine is a Steam Deck and the foreground compositor is Gamescope before applying Deck-only scheduling rules. **CPU affinity** then keeps the heaviest emulator threads from competing on the same physical core.
+- **What the next test proves:** the remaining work must improve readback behavior on top of these known-good launch and scheduling foundations.
 
 ### 2026-08-20 — gameplay milestone and Deck groundwork
 
@@ -99,11 +127,25 @@ The image remained correct, but the much longer frame times and reduced utilizat
 | [Runtime detection PR #18](https://github.com/deucebucket/shadPS4/pull/18) | Merged | Steam Deck/Gamescope detection and evidence |
 | [Clean source-sync PR #16](https://github.com/deucebucket/shadPS4/pull/16) | Open | Pending local build validation |
 
+### RR — Really Readable rundown
+
+- **What happened:** finished fixes are merged, risky unfinished branches remain isolated, and the central milestone/readback issues stay open.
+- **What it means:** experimental code cannot silently replace the working Deck build.
+- **Why:** separate branches let one idea be compiled and measured without mixing its result with another idea or losing the known-good baseline.
+- **What the next test proves:** each branch must independently compile, preserve correctness, and show a measurable benefit before it is merged.
+
 ### Why the fork can still show “one commit behind”
 
 The fork intentionally does not import one upstream ancestry commit whose commit-message metadata does not meet this fork's history requirements. PR #16 applies the equivalent current GPU source delta as a clean fork commit. Therefore GitHub's ancestry counter can still report one commit behind even when the five affected source files are synchronized. Source equality and commit ancestry are different checks.
 
 ## Next steps
+
+### RR — Really Readable rundown
+
+- **What happened:** the failed prefetch attempt was rolled back, leaving a clear next sequence: validate source, publish evidence, then measure readbacks directly.
+- **What it means:** the next optimization will be chosen from observed counts rather than guesswork.
+- **Why:** a **scheduler completion** forces the emulator to wait until queued GPU work finishes. Counting those waits and the bytes downloaded reveals whether many small readbacks or a few large ones dominate.
+- **What the next test proves:** it will show whether repeated reads can safely share work without returning stale PS4-visible data.
 
 1. Complete the clean local build and merge [PR #16](https://github.com/deucebucket/shadPS4/pull/16) after validation.
 2. Synchronize the validated source into `deck-second-son` through the fork's normal PR flow.
@@ -127,10 +169,18 @@ Use the fork's [`deck-second-son`](https://github.com/deucebucket/shadPS4/tree/d
 
 6. Report the exact source commit, binary hash, scene/save, sample count, mean/median/low FPS, frame-time tails, CPU/GPU load, temperatures, screenshot, and final keep/reject decision.
 
+### RR — Really Readable rundown
+
+- **What happened:** every comparison uses the same visible scene, saved state, capture route, and measurement format.
+- **What it means:** two results can be compared without confusing a different scene or hidden launch path for an emulator improvement.
+- **Why:** **CPU load** reports processor work, **GPU load** reports graphics-processor work, and MangoHud records both beside FPS and frame time. A screenshot proves what was visible; its SHA-256 hash is a fingerprint proving which exact image was measured.
+- **What the next test proves:** repeating the method shows whether a result survives another run instead of being a one-time fluctuation.
+
 ## Dev-log update standard
 
 This page is a living engineering log. Each material foreground test should add:
 
+- an `RR — Really Readable rundown` answering what happened, what it means, why, and what the next test proves;
 - date, branch/commit, binary hash, and run-bundle identifier;
 - scene, configuration, duration, and sample count;
 - screenshot plus raw-evidence hash;
