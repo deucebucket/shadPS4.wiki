@@ -91,6 +91,41 @@ Screenshot SHA-256: `7d5edb64d8e3aab3eb6baf413863378963eaba7551de0e6c71c0fac9b8d
 
 The image remained correct, but the much longer frame times and reduced utilization indicate additional serialization or waiting rather than useful overlap. The shortcut was restored to the known-good binary. Full experiment details and the decision are recorded in the [issue #11 test comment](https://github.com/deucebucket/shadPS4/issues/11#issuecomment-5365848711).
 
+## Draft Deck runtime sync — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the candidate branch combined the current reviewed GPU changes from this fork's `main` branch with the Deck runtime and preserved its multi-buffer Precise-readback conflict resolution. Code-format checks and a RelWithDebInfo build passed.
+- **What it means:** the combined source is build-compatible and ready for a later foreground regression test. [PR #23](https://github.com/deucebucket/shadPS4/pull/23) remains **DRAFT and unmerged**.
+- **Why:** a branch **merge commit** records how two lines of source were combined. Here it lets the Deck runtime receive current fork GPU work without dropping its title-specific readback path. A successful build proves the code compiles and links; it does not prove that the game is faster or even that runtime behavior is unchanged.
+- **What the next test proves — Unknown:** a matched foreground Game Mode run will determine whether the candidate still reaches correct controllable gameplay and whether its measurements regress, hold, or improve. That test has not run because the active RPCS3/inFAMOUS 1 foreground session must not be disturbed.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | The six-file sync preserves the multi-buffer Precise-readback path and incorporates the current reviewed fork-main GPU changes. | Branch merge commit [`c6ed49224da6b249f9a090975c0ddd1b6ff97c0c`](https://github.com/deucebucket/shadPS4/commit/c6ed49224da6b249f9a090975c0ddd1b6ff97c0c), 68 insertions and 22 deletions |
+| **Proven** | Static diff validation and the optimized-with-debug-symbols build completed successfully. | `git diff --check` passed; RelWithDebInfo build passed |
+| **Proven** | The proposed repository change has not entered `deck-second-son`. | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) is open as a draft with base `deck-second-son` and head `chore/sync-deck-runtime-upstream` |
+| **Unknown** | Foreground rendering, stability, and performance of this candidate. | No Game Mode run, screenshot, or metrics have been collected yet |
+
+### Exact build evidence
+
+- Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4)
+- Tracking: [issue #22](https://github.com/deucebucket/shadPS4/issues/22)
+- Draft change: [PR #23](https://github.com/deucebucket/shadPS4/pull/23)
+- Base: `deck-second-son`
+- Head: `chore/sync-deck-runtime-upstream`
+- Branch merge commit: `c6ed49224da6b249f9a090975c0ddd1b6ff97c0c`
+- Diff: 6 files, 68 insertions, 22 deletions
+- Conflict resolution: retained the multi-buffer Precise-readback path and added the current reviewed fork-main GPU changes
+- Validation: `git diff --check` passed
+- Build configuration: RelWithDebInfo; passed
+- Binary size: 374,092,128 bytes
+- Binary SHA-256: `f0e9d71027e3c7257fc54e26c28770bd933c5e01257bb5977ab01805b34af4cc`
+
+Decision: keep the PR in draft. This is a **compatibility sync, not a measured performance win**. The next gate is a foreground Game Mode run against the known-good cannery workload once the Deck's current foreground session can be ended safely.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -112,7 +147,9 @@ The image remained correct, but the much longer frame times and reduced utilizat
 - [PR #18](https://github.com/deucebucket/shadPS4/pull/18) merged reusable Steam Deck and Gamescope detection. Deck-only scheduling policy is now gated on actual host detection, and every run records its detection source.
 - [Issue #17](https://github.com/deucebucket/shadPS4/issues/17) closed with the runtime detector merge.
 - The async hot-writeback prototype produced a **71.1% mean-FPS regression** in foreground Gamescope. It was disabled, not promoted, and documented above.
-- [PR #16](https://github.com/deucebucket/shadPS4/pull/16) is open with a clean current upstream GPU source delta and is pending completion of local build validation.
+- [PR #16](https://github.com/deucebucket/shadPS4/pull/16) merged the clean GPU source delta into the fork's main source line.
+- [PR #20](https://github.com/deucebucket/shadPS4/pull/20) completed the current fork-main source sync.
+- [Draft PR #23](https://github.com/deucebucket/shadPS4/pull/23) now carries that reviewed source into a build-tested Deck runtime candidate; foreground validation remains pending.
 
 ## Current work map
 
@@ -125,7 +162,9 @@ The image remained correct, but the much longer frame times and reduced utilizat
 | [Vulkan allocation context #5](https://github.com/deucebucket/shadPS4/issues/5) | Open; branch preserved | Better evidence before an allocation failure |
 | [Buffer-cache GC PR #6](https://github.com/deucebucket/shadPS4/pull/6) | Merged | Safe LRU traversal and reclamation |
 | [Runtime detection PR #18](https://github.com/deucebucket/shadPS4/pull/18) | Merged | Steam Deck/Gamescope detection and evidence |
-| [Clean source-sync PR #16](https://github.com/deucebucket/shadPS4/pull/16) | Open | Pending local build validation |
+| [Clean source-sync PR #16](https://github.com/deucebucket/shadPS4/pull/16) | Merged | Clean reviewed GPU source delta |
+| [Runtime-sync issue #22](https://github.com/deucebucket/shadPS4/issues/22) | Open | Foreground regression proof remains required |
+| [Runtime-sync PR #23](https://github.com/deucebucket/shadPS4/pull/23) | Draft; not merged | Build passed; runtime and performance remain untested |
 
 ### RR — Really Readable rundown
 
@@ -147,11 +186,11 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 - **Why:** a **scheduler completion** forces the emulator to wait until queued GPU work finishes. Counting those waits and the bytes downloaded reveals whether many small readbacks or a few large ones dominate.
 - **What the next test proves:** it will show whether repeated reads can safely share work without returning stale PS4-visible data.
 
-1. Complete the clean local build and merge [PR #16](https://github.com/deucebucket/shadPS4/pull/16) after validation.
-2. Synchronize the validated source into `deck-second-son` through the fork's normal PR flow.
-3. Publish the retained screenshots, measurement windows, and benchmark notes as a source-repository evidence change.
-4. Add low-frequency counters for precise readback requests, bytes downloaded, repeated-page classification, and forced scheduler completions.
-5. Use those counters to choose the next optimization; avoid adding another submit-path fence or wait without proof that it reduces synchronous completion cost.
+1. Leave [PR #23](https://github.com/deucebucket/shadPS4/pull/23) in draft until the current foreground session can be ended safely.
+2. Run its exact binary in foreground Game Mode using the same controllable cannery workload and capture route as the known-good baseline.
+3. Retain a screenshot and matched performance window, then check rendering, controls, stability, FPS, frame-time tails, utilization, temperatures, and memory.
+4. Merge only if the candidate clears the correctness and regression gates; otherwise keep the known-good runtime selected and record the failure.
+5. After the compatibility decision, add low-frequency counters for precise readback requests, bytes downloaded, repeated-page classification, and forced scheduler completions.
 
 ## How to reproduce benchmarks
 
