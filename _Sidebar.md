@@ -16,6 +16,8 @@
 - [Merged fault-site diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43)
 - [Operand-context result #44](https://github.com/deucebucket/shadPS4/issues/44)
 - [Merged operand-context PR #45](https://github.com/deucebucket/shadPS4/pull/45)
+- [Rejected 64 KiB site window #46](https://github.com/deucebucket/shadPS4/issues/46)
+- [Closed unmerged site-window PR #47](https://github.com/deucebucket/shadPS4/pull/47)
 
 ## Fork
 

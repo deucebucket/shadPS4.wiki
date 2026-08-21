@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The result is still **not playable**. Merged PR #45 now adds bounded x86-64 register context to the fault-PC/page diagnostic. The exact `ca779318` binary reached correct lit cannery gameplay with Delsin visible at 10.00 median FPS / 100.02 ms median frame time over 838 samples. Its 23.43 mean includes startup/menu time and is not a steady-state gain.
+The result is still **not playable**. A follow-up 64 KiB window for the dominant libc write site preserved correct lit cannery gameplay, but did not improve median FPS or frame time. It reduced tail-eight finish time by 30.354% while increasing request rate by 44.611% and downloaded bytes by 8.776%. Draft PR #47 is closed unmerged, and the selector is restored to `off`.
 
-The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. The operand-context diagnostic leaves readback synchronization, protection, tracking, and statistics-off behavior unchanged. It bounds the dominant libc copy and proves that register interpretation must follow each instruction, giving a precise next A/B target without claiming a performance improvement.
+The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. Merged PR #45 retains the behavior-neutral operand diagnostic; the rejected PR #47 candidate never entered the stable branch. The result narrows the next design requirement: lower finish cost without causing more faults or downloads.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the dominant libc `rep movsq` site produced 292 sampled writes with `RDX=0xb0–0x630`, `RCX=0x16–0xc6`, a destination within page `0x2edaf8000`, and changing sources. At the eboot `vmovaps %xmm4,(%rcx)` site, `RCX=0x24bf86000` was the actual destination while `RDX=0x1e00000` was unrelated.
-- **What it means:** correct foreground rendering and 48 kHz stereo still work, and the libc copy now has bounded operand evidence for a separate site-specific window test. No readback has been resized or bypassed.
-- **Why:** an **emulator** recreates PS4 hardware behavior in software. **Register context** records CPU registers at the fault, but disassembly defines their meaning. For `rep movsq`, `RCX` is the remaining qword count and `RDI`/`RSI` are destination/source; another instruction can use the same registers differently.
-- **What the next test proves — Unknown:** a libc-only window candidate must cover every observed copy, preserve tracker/protection ordering, and improve a matched foreground control. The eboot site needs its own instruction-specific design.
+- **What happened — Proven:** the exact-binary control measured 9.97 median FPS / 100.35 ms, while the exact-site 64 KiB candidate measured 9.96 FPS / 100.40 ms. Both final-600 windows had the same 8.586 median FPS.
+- **What it means:** the candidate is a negative result, not an optimization. Correct foreground rendering and 48 kHz stereo still work, but the smaller site window is not selected or merged.
+- **Why:** an **emulator** recreates PS4 hardware behavior in software. A **readback** copies GPU-modified data so the emulated CPU sees the correct result. Narrowing one readback can make that completion cheaper, but can also cause the same region to fault and be copied more often.
+- **What the next test proves — Unknown:** a successor must reduce completion waiting and avoid the candidate's request/byte growth, then improve matched foreground gameplay without breaking tracker/protection ordering.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1257,6 +1257,107 @@ The uncompressed console is 128,674 bytes with SHA-256 `4d95e7fb5cd17f98e36ee320
 
 Decision: **merge the behavior-neutral context diagnostic and move to a separate libc-site-specific window A/B.** No FPS gain is claimed.
 
+## 64 KiB libc-site window rejected — issue #46 / closed unmerged draft PR #47 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** an exact-binary foreground A/B compared the normal 512 KiB path with a 64 KiB window only at write-site PC `0x809b1dfe`. The candidate cut tail-eight finish time from 3,575.905 to 2,490.485 ms, but median FPS stayed flat at 9.97 versus 9.96 and both settled final-600 windows had the same 8.586 median FPS.
+- **What it means:** the game did not get faster. Draft PR #47 is closed unmerged, issue #46 is closed not planned, and the external site selector is restored to `off`.
+- **Why:** the narrower window made each group of readbacks cheaper to finish, but it also caused more follow-up faults. Request rate rose 62.133→89.851/s and downloaded bytes rose 173,711,168→188,956,288, erasing the timing benefit before it reached gameplay.
+- **What the next test proves — Unknown:** another design must reduce finish cost without increasing request frequency or downloaded bytes, then improve a matched 512 KiB foreground control while preserving rendering, audio, memory, and tracker/protection ordering.
+
+### Question and acceptance gate
+
+The experiment asked whether the operand evidence from PR #45 could safely narrow only the dominant libc write site's readback window. A **site window** is a smaller GPU-to-CPU download range used only when one exact faulting instruction is observed; all other sites keep the normal 512 KiB window.
+
+Success required correct foreground gameplay plus a measurable median FPS or frame-time improvement without shifting the cost into extra readback requests or bytes. The candidate preserved correctness but failed the performance and total-work gates.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | Both variants reached the same correctly lit Fish Cannery scene with Delsin, opened the 48 kHz stereo main output, and exited 0. | Exact screenshots, logs, and exit-status records |
+| **Proven** | The candidate reduced tail-eight finish time 30.354%, but increased downloaded bytes 8.776% and request rate 44.611%. | Published tail-eight summaries and exact comparison |
+| **Proven** | Median FPS changed −0.100%, median frame time changed +0.050%, and final-600 median FPS was identical. | Published performance summaries and comparison |
+| **Inference** | Extra faults and downloads consumed the finish-time saving before it could improve gameplay. | Higher request rate/bytes alongside flat matched performance |
+| **Unknown** | Whether a different caller-specific mechanism can retain the finish reduction without repeating work. | Requires a new bounded design and matched A/B |
+
+### Foreground A/B
+
+Both runs used the same candidate binary from source commit `0c6ff39d07cf0e160efdba1acd40f59cc9ebba51`, 374,310,080 bytes, SHA-256 `f84518d5cf739504aa796e25431999a08429fac5bfeaeaa0710bceb74e878c45`. The only tested selector difference was `off` versus `0x809b1dfe:64`.
+
+| Measurement | 512 KiB control | Exact-site 64 KiB candidate | Candidate delta |
+|---|---:|---:|---:|
+| Run | `20260821-152323-fork` | `20260821-152534-fork` | — |
+| Samples | 890 | 1,065 | — |
+| Median FPS | **9.97** | **9.96** | **−0.100%** |
+| Median frame time | **100.35 ms** | **100.40 ms** | **+0.050%** |
+| 1% low | 5.80 FPS | 7.06 FPS | descriptive; run lengths differ |
+| Mean FPS | 20.34 | 17.69 | startup/menu-contaminated; not the acceptance metric |
+| Exit | 0 | 0 | both clean |
+
+The equal-length settled tail confirms the headline result:
+
+| Final 600 samples | Control | Candidate |
+|---|---:|---:|
+| Mean FPS | 8.926 | 9.025 |
+| Median FPS | **8.586** | **8.586** |
+| 1% low | 6.656 | 7.461 |
+| Median frame time | 116.469 ms | 116.465 ms |
+| 95th-percentile frame time | 133.451 ms | 132.844 ms |
+
+The candidate's 1% low was higher in this run, but the required median performance signal did not move. That single lower-tail difference does not override the flat median and increased total work.
+
+#### Final eight readback intervals
+
+| Metric | Control | Candidate | Candidate delta |
+|---|---:|---:|---:|
+| Requests | 1,024 | 1,024 | — |
+| Writes / reads | 584 / 440 | 614 / 410 | — |
+| Selected-site hits | 0 | 506 | candidate path exercised |
+| Downloaded bytes | 173,711,168 | 188,956,288 | **+8.776%** |
+| Finish total | 3,575.905 ms | 2,490.485 ms | **−30.354%** |
+| Request rate | 62.133/s | 89.851/s | **+44.611%** |
+
+In plain language, “finish time” measures time spent completing the GPU timeline work needed for readback. It is only one part of the cost. The smaller site window improved that counter but forced the system through the readback path more often and moved more total data.
+
+### Foreground correctness proof
+
+![512 KiB control with Delsin in the correctly lit cannery](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-control-foreground.jpg)
+
+![64 KiB exact-site candidate with Delsin in the same correctly lit cannery](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-candidate-foreground.jpg)
+
+The control screenshot is 120,075 bytes with SHA-256 `d8736451f3e5916cfb988bba45ada078cad0051328c82ce9c551e5c1bdb839ef`. The candidate screenshot is 120,371 bytes with SHA-256 `2a9aa20547fef24d0608162d05cdb0dba37fad4743315b3555d596d5d25f802d`. They prove scene correctness and reachability, not a performance win.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Control foreground JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-control-foreground.jpg) | 120,075 bytes | `d8736451f3e5916cfb988bba45ada078cad0051328c82ce9c551e5c1bdb839ef` |
+| [Control performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-control-performance-summary.txt) | 1,064 bytes | `c163cdb3fb221ae996a9af232df0cb156fe8bc3fcb0cec906196891021466f19` |
+| [Control tail-eight readback summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-control-readback-summary.txt) | 884 bytes | `93fc54768a259e7cebbda8a35ce8cd29920650faf50465e89a829c7a660b933e` |
+| [Candidate foreground JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-candidate-foreground.jpg) | 120,371 bytes | `2a9aa20547fef24d0608162d05cdb0dba37fad4743315b3555d596d5d25f802d` |
+| [Candidate performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-candidate-performance-summary.txt) | 1,067 bytes | `d94c4445a16a78ee1646ec06199148be9d14a68009a7c5fceb14ae031f9c1e2f` |
+| [Candidate tail-eight readback summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-candidate-readback-summary.txt) | 836 bytes | `2831f7ccaff0a0643670c0281b1779261f1761214268d6d99077db0057ce15a7` |
+| [Exact control/candidate comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-site-window-comparison.txt) | 1,218 bytes | `b097fd1ac2c19f9cf0df24c1718809a4a8043d787e19712929eabd08cd5dbfe8` |
+
+### Source and cleanup record
+
+- Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4)
+- [Issue #46](https://github.com/deucebucket/shadPS4/issues/46): closed, not planned
+- [Draft PR #47](https://github.com/deucebucket/shadPS4/pull/47): closed, unmerged
+- [Exact issue result](https://github.com/deucebucket/shadPS4/issues/46#issuecomment-5375047532) / [review verdict](https://github.com/deucebucket/shadPS4/pull/47#issuecomment-5375049738)
+- Candidate source commit: `0c6ff39d07cf0e160efdba1acd40f59cc9ebba51`
+- Documentation/result commit preserved in the closed PR: `f5bbb39d0dc06b578fa78721bd758a317b8a54e0`
+- Candidate binary: 374,310,080 bytes, SHA-256 `f84518d5cf739504aa796e25431999a08429fac5bfeaeaa0710bceb74e878c45`
+- Candidate branch: pruned locally and remotely after rejection
+- Restored source: stable `deck-second-son` and both test worktrees clean at merged PR #45 commit `d200dd494e20a1bf222112f6f42a2ba4cb95574b`
+- Installed stable binary: 374,302,576 bytes, SHA-256 `ca9b7cd61c072b9114f47b0ace62a0595b676e1102204c76d11a153930da734b`
+- Restored selectors: write-site window `off`; global window 512 KiB; workers `0,1,6,7`; sleep-queue statistics `0`; GPU `auto`; no emulator running
+- Upstream: fetch-only and untouched
+
+Decision: **reject the exact-site 64 KiB candidate and retain the 512 KiB control.** The lower finish-time counter is real, but there is no performance win and PR #47 was not merged.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1297,6 +1398,7 @@ Decision: **merge the behavior-neutral context diagnostic and move to a separate
 - [Issue #41](https://github.com/deucebucket/shadPS4/issues/41) closed not planned after a source-free 256 KiB window A/B cut downloaded bytes 52.0% but increased request rate 45.6% and regressed median FPS 13.2%.
 - [PR #43](https://github.com/deucebucket/shadPS4/pull/43) merged behavior-neutral fault-PC/page diagnostics at `35f779e757f787cfeb076b8ea77957f0b4d4f40d`; issue #42 closed completed after longer-run and exact-merge foreground proof reproduced the same dominant callers.
 - [PR #45](https://github.com/deucebucket/shadPS4/pull/45) merged behavior-neutral x86-64 operand-context diagnostics at `d200dd494e20a1bf222112f6f42a2ba4cb95574b`; issue #44 closed completed after foreground proof bounded the dominant libc copy to 176–1,584 bytes.
+- [Issue #46](https://github.com/deucebucket/shadPS4/issues/46) closed not planned and [draft PR #47](https://github.com/deucebucket/shadPS4/pull/47) closed unmerged after the 64 KiB exact-site candidate reduced finish time 30.354% but increased bytes and request rate without improving median gameplay performance.
 
 ## Current work map
 
@@ -1335,6 +1437,8 @@ Decision: **merge the behavior-neutral context diagnostic and move to a separate
 | [Fault-site diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43) | Merged | Bounded PC/page accounting; statistics-off and readback semantics unchanged |
 | [Operand-context issue #44](https://github.com/deucebucket/shadPS4/issues/44) | Closed; completed | Libc copy bounds and instruction-aware eboot register interpretation proved |
 | [Operand-context diagnostic PR #45](https://github.com/deucebucket/shadPS4/pull/45) | Merged | Context-structure reads only in handler; bounded GpuComm accounting; no semantic change |
+| [64 KiB site-window issue #46](https://github.com/deucebucket/shadPS4/issues/46) | Closed; not planned | Lower finish time, higher request rate/bytes, no median gameplay improvement |
+| [Exact-site draft PR #47](https://github.com/deucebucket/shadPS4/pull/47) | Closed; unmerged | Rejected candidate preserved only in closed PR history; selector restored off |
 
 ### RR — Really Readable rundown
 
@@ -1351,16 +1455,16 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks; rejected A/Bs preserve the safe controls; and merged operand context bounds the dominant libc copy without changing readback behavior.
-- **What it means:** aggregate waiting remains the performance problem, but the next test can be scoped to one exact instruction and its observed copy range. The current 8–10 FPS class is still not playable.
-- **Why:** a **scheduler completion** waits for a GPU timeline point whenever a prepared readback needs a GPU-to-CPU download. Register context shows the data movement around one caller, but instruction decoding—not a generic register label—determines which values matter.
-- **What the next test proves — Unknown:** a libc-site-only window must cover all observed copies, preserve tracker/protection ordering, and beat the matched 512 KiB foreground control.
+- **What happened — Proven:** the first exact-site window A/B preserved correctness and lowered finish time, but increased request frequency and bytes while leaving median gameplay performance flat.
+- **What it means:** the 64 KiB candidate is closed unmerged. The stable runtime keeps merged operand diagnostics and the 512 KiB global path; the current 8–10 FPS class is still not playable.
+- **Why:** a **scheduler completion** waits for a GPU timeline point whenever a prepared readback needs a GPU-to-CPU download. A smaller window shortened that work per group, but caused the game to trigger the path often enough to erase the saving.
+- **What the next test proves — Unknown:** a different site-specific mechanism must lower both waiting and repeated fault/download work, then beat the matched 512 KiB foreground control.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
-2. Run a separate opt-in window A/B only for `libc.prx+0x45dfe`, using the observed 176–1,584-byte original-copy range and in-progress `RCX` range; do not change the eboot sites.
+2. Keep `readback-write-site-window.txt=off`. Do not repeat the rejected `0x809b1dfe:64` candidate; any successor must avoid its higher request rate and downloaded-byte total, and must not change the eboot sites.
 3. Keep the selected worker mask `0,1,6,7`. Do not promote CPU 3; any successor must lower waiting and match or improve foreground FPS without changing the selected spin lock.
 4. Keep the readback window at `512` KiB. Do not continue downward to 128/64 KiB without a different coherence mechanism; the 256 KiB direction is already negative and 4 KiB previously caused a request storm.
-5. Require correct rendering and process completion before interpreting performance; operand bounds, fewer copied bytes, or improved diagnostic counters alone are not a speedup.
+5. Require correct rendering and process completion before interpreting performance; operand bounds, lower finish time, or improved diagnostic counters alone are not a speedup.
 
 ## How to reproduce benchmarks
 

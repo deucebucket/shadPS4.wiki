@@ -1,0 +1,50 @@
+Issue 46 matched foreground A/B
+
+Exact binary
+commit=0c6ff39d07cf0e160efdba1acd40f59cc9ebba51
+bytes=374310080
+sha256=f84518d5cf739504aa796e25431999a08429fac5bfeaeaa0710bceb74e878c45
+
+Control
+run=20260821-152323-fork
+selector=off
+fps_median=9.97
+frametime_median_ms=100.35
+tail8_downloaded_bytes=173711168
+tail8_finish_total_ms=3575.905
+tail8_request_rate=62.133
+tail8_site_window_hits=0
+last600_fps_mean=8.926
+last600_fps_median=8.586
+last600_fps_1pct=6.656
+last600_frametime_median_ms=116.469
+last600_frametime_p95_ms=133.451
+exit_status=0
+
+Candidate
+run=20260821-152534-fork
+selector=0x809b1dfe:64
+fps_median=9.96
+frametime_median_ms=100.40
+tail8_downloaded_bytes=188956288
+tail8_finish_total_ms=2490.485
+tail8_request_rate=89.851
+tail8_site_window_hits=506
+last600_fps_mean=9.025
+last600_fps_median=8.586
+last600_fps_1pct=7.461
+last600_frametime_median_ms=116.465
+last600_frametime_p95_ms=132.844
+exit_status=0
+
+Candidate delta
+fps_median_pct=-0.100
+frametime_median_pct=+0.050
+tail8_downloaded_bytes_pct=+8.776
+tail8_finish_total_ms_pct=-30.354
+tail8_request_rate_pct=+44.611
+
+Verdict
+rejected=true
+reason=No median FPS or frame-time improvement; downloaded bytes and request rate increased.
+restored_selector=off
