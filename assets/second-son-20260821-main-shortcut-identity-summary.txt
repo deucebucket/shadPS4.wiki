@@ -1,0 +1,29 @@
+inFAMOUS Second Son main Steam shortcut identity repair
+Recorded: 2026-08-21
+
+shortcut_name=inFAMOUS Second Son (shadPS4 Deck)
+old_stored_appid_unsigned=2792672321
+correct_computed_appid_unsigned=4064678006
+correct_computed_appid_signed=-230289290
+steam_launch_id=17457659104574046208
+exe=/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh
+start_dir=/home/deck/Projects/shadPS4-deck-runtime/deck_tools/
+
+backup=/home/deck/.local/share/Steam/userdata/17044722/config/shortcuts.vdf.bak-second-son-appid-20260821-1601
+backup_bytes=13344
+backup_sha256=de8d6daaf8fdeb2850a9a01b6e6899c1ada8538bdd6e3291d846d673225a7a79
+current_shortcuts_vdf_bytes=13344
+current_shortcuts_vdf_sha256=7e71f130bfc3c690d4968f305dc7ae636f93890b34a99544be2d22b6efef044f
+art_or_controller_config_migration=none; no matching files existed under either shortcut AppID
+
+foreground_run=/home/deck/Games/shadPS4-second-son/runs/20260821-160029-fork
+gamescope_wsi_steam_app_id=4064678006
+steam_game_id=17457659104574046208
+source_merge=26f257707b5c145207e05cba52e1cdf0fe827d34
+binary_bytes=374310072
+binary_sha256=4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa
+console_bytes=162298
+console_sha256=acbbaa30b9f6332c59b52c150cb2eab58b612a1464af08dcde4ae2d457a5aff9
+exit_status=0
+
+Scope: host integration only. This record does not claim an FPS gain or playability.

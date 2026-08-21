@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The result is still **not playable**. A 256 KiB window for the dominant libc write site passed two stationary-cannery foreground A/B pairs and merged in PR #49. Across the two settled final-600 comparisons, median FPS improved by 8.781%, median frame time fell by 8.063%, and 95th-percentile frame time fell by 3.126%.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut now carries its correct computed AppID and launches the stable Deck wrapper in foreground Gaming Mode. The main-library run reached the correctly lit cannery with Delsin and the `ESCAPE SHERIFF` objective visible, opened 48 kHz stereo, and exited 0.
 
-The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. The 256 KiB exact-site profile is now selected over the retained 512 KiB global control. This is a modest stationary-scene frame-pacing improvement, not a real-time-playability or whole-game result.
+The game is still **not playable**. The shortcut repair is host integration, not an FPS change. The separate 256 KiB site-window result remains a modest stationary-scene improvement and still needs broader moving-gameplay coverage.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** pair one improved settled median FPS from 8.585 to 9.510; the replicate improved 8.680 to 9.271. Both candidates reduced downloaded bytes and finish time, retained correct rendering and 48 kHz stereo, and exited 0.
-- **What it means:** unlike the rejected 64 KiB candidate, the 256 KiB midpoint produced a repeatable improvement in the fixed tutorial view. It is selected and merged, but approximately 9–10 FPS remains far below the playable target.
-- **Why:** an **emulator** recreates PS4 hardware behavior in software. A **readback** copies GPU-modified data so the emulated CPU sees the correct result. The 256 KiB site window reduced each download enough to lower total bytes and waiting without the fault-rate increase erasing the median pacing gain.
-- **What the next test proves — Unknown:** moving-camera, traversal, combat, and longer-session tests must establish whether the improvement generalizes and remains correct beyond this one scene.
+- **What happened — Proven:** the stored unsigned shortcut AppID changed from stale `2792672321` to computed `4064678006` (signed `-230289290`) without changing the stable launcher target. Gamescope and Steam then associated the foreground session with the corrected ID and launch ID `17457659104574046208`.
+- **What it means:** the expected main library card—not only the diagnostic shortcut—now launches the exact merged build and owns the game window/session correctly.
+- **Why:** an **AppID** is Steam's 32-bit shortcut identity. Steam may display the same bits as unsigned `4064678006` or signed `-230289290`; the wider **launch ID** identifies the running non-Steam game session.
+- **What the next test proves — Unknown:** host integration is complete unless the shortcut identity fields change. The next emulator evidence must come from broader gameplay, not another AppID edit.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1475,6 +1475,106 @@ The exact-merge screenshot is 122,868 bytes with SHA-256 `f00e1752eed2bba1caac6f
 
 Decision: **keep the 256 KiB exact-site profile selected as a modest stationary-scene improvement.** Do not describe it as real-time, playable, or whole-game proven.
 
+## Main Steam shortcut identity repaired — issue #50 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the normal `inFAMOUS Second Son (shadPS4 Deck)` shortcut's stale unsigned AppID `2792672321` was replaced with computed AppID `4064678006`—the same 32 bits as signed `-230289290`. Its executable and start directory stayed on the stable Deck wrapper.
+- **What it means:** the user's normal Steam library entry now launches the intended stable build, and Steam/Gamescope associate the running window with launch ID `17457659104574046208`.
+- **Why:** an **AppID** is Steam's 32-bit shortcut identity. If the stored value is stale, the launcher may still start a process while the library frontend associates window, recording, artwork, or controller state with the wrong identity.
+- **What the next test proves — Unknown:** no further shortcut work is needed unless an identity field changes. FPS and playability remain separate emulator problems; this host-only repair claims neither.
+
+### Scope and success condition
+
+This task changed only the local Steam shortcut record. Success required the normal library card to retain its stable launcher target, start in foreground Gaming Mode, show the corrected AppID at the Gamescope surface, attach the process/window to the matching Steam launch ID, reach the game, and exit cleanly.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | The repaired shortcut record stored computed AppID `4064678006`; Gamescope reported the same AppID for the shadPS4 surface. | Completion-snapshot VDF hash plus focused console evidence |
+| **Proven** | Steam tracked the launched processes/windows under game ID `17457659104574046208`. | Steam frontend log for the foreground run |
+| **Proven** | The normal shortcut reached the lit cannery with Delsin/objective visible, 48 kHz stereo active, and exit 0. | Clean/HUD screenshots, exact run evidence |
+| **Inference** | The old AppID was the reason the normal shortcut could launch without being associated with the expected frontend identity. | Repeated old AppID in earlier runs; corrected ID in the successful main-shortcut run |
+| **Unknown** | Whether custom art or controller layouts will be added later. | No matching files existed under either old or new AppID at repair time |
+
+### Identity repair
+
+| Field | Before | After |
+|---|---|---|
+| Shortcut name | `inFAMOUS Second Son (shadPS4 Deck)` | unchanged |
+| Stored AppID, unsigned | `2792672321` | `4064678006` |
+| Stored AppID, signed view | — | `-230289290` |
+| Steam launch ID used for accepted proof | — | `17457659104574046208` |
+| Executable | `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` | unchanged |
+| Start directory | `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/` | unchanged |
+
+Steam stores the AppID as 32 bits. Some tools display those bits as unsigned `4064678006`; others display signed `-230289290`. They are two numeric views of the same stored value, not two different shortcuts.
+
+Before editing, the 13,344-byte VDF was backed up to `/home/deck/.local/share/Steam/userdata/17044722/config/shortcuts.vdf.bak-second-son-appid-20260821-1601`, SHA-256 `de8d6daaf8fdeb2850a9a01b6e6899c1ada8538bdd6e3291d846d673225a7a79`. The resulting 13,344-byte current VDF captured at issue-completion time had SHA-256 `7e71f130bfc3c690d4968f305dc7ae636f93890b34a99544be2d22b6efef044f`.
+
+No artwork or controller-configuration files existed under either shortcut AppID, so there was nothing to migrate. The VDF files themselves remain local host configuration and are not distributed through this wiki; only their hashes and the focused identity summary are published.
+
+### Foreground main-shortcut proof
+
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-160029-fork`
+- Launch route: normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut
+- Gamescope surface AppID: `4064678006`
+- Steam launch/game ID: `17457659104574046208`
+- Source: merged `26f257707b5c145207e05cba52e1cdf0fe827d34`
+- Binary: 374,310,072 bytes, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`
+- Visual result: correctly lit cannery, Delsin, and `ESCAPE SHERIFF` objective visible
+- Audio: 48 kHz stereo main output opened
+- Exit: 0
+
+![Clean foreground game screenshot from the normal Steam shortcut](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-clean.png)
+
+![Foreground screenshot with the compact 9 FPS / 113.6 ms HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-hud.png)
+
+The clean screenshot is 3,293,501 bytes, SHA-256 `75b58e58126a19e73b7c0980583990036f8dd7f283bf95db470cdce417789d53`. The HUD screenshot is 1,514,129 bytes, SHA-256 `5faf457965849393891108973367b5aa2cd15690c8300def3aec5d3ff675cacb`, and shows an instantaneous 9 FPS / 113.6 ms frame. These images prove foreground launch and reachability—not a benchmark improvement.
+
+### Diagnostic measurements—not an A/B
+
+| Metric | Result |
+|---|---:|
+| MangoHud samples | 1,260 |
+| Mean FPS | 18.58; includes startup/menu behavior |
+| Median FPS | 8.56 |
+| 1% low | 5.00 FPS |
+| Median frame time | 116.85 ms |
+| Final-eight intervals | 8 of 69 |
+| Selected-site hits | 365 |
+| Downloaded bytes | 136,290,496 |
+| Finish total | 1,886.403 ms |
+| Request rate | 110.042/s |
+
+There is no matched control here. These numbers describe the successful main-shortcut session and must not be read as a speedup or as evidence that the game is playable.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Clean game screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-clean.png) | 3,293,501 bytes | `75b58e58126a19e73b7c0980583990036f8dd7f283bf95db470cdce417789d53` |
+| [HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-hud.png) | 1,514,129 bytes | `5faf457965849393891108973367b5aa2cd15690c8300def3aec5d3ff675cacb` |
+| [Performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-performance-summary.txt) | 1,070 bytes | `30e0b459ae4a4cd4962ecc289057ce3bb3474c16f60ff6d6beb89db565aac023` |
+| [Tail-eight readback summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-readback-summary.txt) | 829 bytes | `5fb2c761ded6c446097cedf9d340e15f896bed986982d2d9dbf8e6ec16c8458f` |
+| [System/build identity](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-system.txt) | 5,406 bytes | `be49d8ae95fb8ccab7ea08aa55d78baeb13e0784d0d681dbd08daaebea718ace` |
+| [Compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-console.log.gz) | 19,320 bytes | `68d0c57625496996b309c8a7d3ad52fb69ba5ac09b610e4017fca0f84bb39393` |
+| [Focused shortcut identity summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-identity-summary.txt) | 1,363 bytes | `11e30ac21c142bb49bef627cbfc035dd9b84727b8c55d48dbc39c784d6e831af` |
+
+The uncompressed console is 162,298 bytes with SHA-256 `acbbaa30b9f6332c59b52c150cb2eab58b612a1464af08dcde4ae2d457a5aff9`; the published gzip preserves that exact content.
+
+### Completion state
+
+- [Issue #50](https://github.com/deucebucket/shadPS4/issues/50): closed completed; [exact result](https://github.com/deucebucket/shadPS4/issues/50#issuecomment-5375409110)
+- Change type: local host integration only; no source branch, commit, or PR
+- Source/build: clean at merged `26f257707b5c145207e05cba52e1cdf0fe827d34`
+- Selected profile: `0x809b1dfe:256`; global window 512 KiB; workers `0,1,6,7`; sleep-queue statistics `0`
+- Restored runtime state: GPU `auto`; no emulator running
+- Upstream: fetch-only and untouched
+
+Decision: **keep the corrected main shortcut identity and stable launcher target.** This closes the library/frontend integration problem; it does not claim an FPS gain or playability.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1517,6 +1617,7 @@ Decision: **keep the 256 KiB exact-site profile selected as a modest stationary-
 - [PR #45](https://github.com/deucebucket/shadPS4/pull/45) merged behavior-neutral x86-64 operand-context diagnostics at `d200dd494e20a1bf222112f6f42a2ba4cb95574b`; issue #44 closed completed after foreground proof bounded the dominant libc copy to 176–1,584 bytes.
 - [Issue #46](https://github.com/deucebucket/shadPS4/issues/46) closed not planned and [draft PR #47](https://github.com/deucebucket/shadPS4/pull/47) closed unmerged after the 64 KiB exact-site candidate reduced finish time 30.354% but increased bytes and request rate without improving median gameplay performance.
 - [PR #49](https://github.com/deucebucket/shadPS4/pull/49) merged the 256 KiB exact-site selector at `26f257707b5c145207e05cba52e1cdf0fe827d34`; issue #48 closed completed after two foreground pairs improved stationary-scene median FPS by 8.781% on average.
+- [Issue #50](https://github.com/deucebucket/shadPS4/issues/50) closed completed after the normal Steam shortcut was corrected to AppID `4064678006` and its stable wrapper reached foreground gameplay under launch ID `17457659104574046208`; host-only, with no source PR.
 
 ## Current work map
 
@@ -1559,6 +1660,7 @@ Decision: **keep the 256 KiB exact-site profile selected as a modest stationary-
 | [Exact-site draft PR #47](https://github.com/deucebucket/shadPS4/pull/47) | Closed; unmerged | Rejected candidate preserved only in closed PR history; selector restored off |
 | [256 KiB exact-site issue #48](https://github.com/deucebucket/shadPS4/issues/48) | Closed; completed | Two-pair stationary-scene pacing gain with postmerge foreground proof |
 | [256 KiB exact-site PR #49](https://github.com/deucebucket/shadPS4/pull/49) | Merged | Validated selector selected as `0x809b1dfe:256`; 512 KiB global path retained |
+| [Main Steam shortcut #50](https://github.com/deucebucket/shadPS4/issues/50) | Closed; completed | Correct AppID and stable wrapper verified from the normal library entry in foreground gameplay |
 
 ### RR — Really Readable rundown
 
@@ -1575,9 +1677,9 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the 64 KiB exact-site window was rejected, while the 256 KiB midpoint improved the stationary tutorial view in two matched pairs and passed exact-merge foreground proof.
-- **What it means:** `0x809b1dfe:256` is selected as a modest scene-level improvement. The current approximately 9–10 FPS class is still not playable.
-- **Why:** a **scheduler completion** waits for a GPU timeline point whenever a prepared readback needs a GPU-to-CPU download. At 256 KiB, both bytes and finish time fell enough that the higher request rate did not erase the repeated median pacing benefit.
+- **What happened — Proven:** the main Steam library shortcut now has its correct computed AppID and stable wrapper target; the selected 256 KiB exact-site profile remains unchanged.
+- **What it means:** host launch integration is complete, while emulator performance remains approximately 9–10 FPS in the measured scene and is still not playable.
+- **Why:** Steam AppID/window ownership and emulator readback pacing are separate layers. Fixing the library identity makes foreground launch reliable but cannot remove GPU timeline waits.
 - **What the next test proves — Unknown:** broader moving gameplay must establish whether the selected midpoint remains correct and useful outside the stationary tutorial view.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
@@ -1585,6 +1687,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 3. Keep the selected worker mask `0,1,6,7`. Do not promote CPU 3; any successor must lower waiting and match or improve foreground FPS without changing the selected spin lock.
 4. Keep the **global** readback window at `512` KiB. Do not continue the global-window tests downward to 128/64 KiB without a different coherence mechanism; global 256 KiB was negative and global 4 KiB caused a request storm. The selected 256 KiB **exact-site** override is separate.
 5. Validate the selected profile with moving-camera, traversal, combat, and longer-session coverage. Require correct rendering/process completion and matched pacing evidence; the stationary result alone is not a whole-game speedup.
+6. Preserve the main shortcut name, executable, and start directory. If the name or executable changes, recompute the AppID and verify Gamescope/Steam ownership again before interpreting the launch.
 
 ## How to reproduce benchmarks
 
