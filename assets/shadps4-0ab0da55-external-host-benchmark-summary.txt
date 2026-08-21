@@ -1,0 +1,59 @@
+shadPS4 Steam Deck external-host synthetic benchmark summary
+Date: 2026-08-21
+Repository: deucebucket/shadPS4
+Issue: https://github.com/deucebucket/shadPS4/issues/63
+PR: https://github.com/deucebucket/shadPS4/pull/64
+Source: 837de39f13bdfb10d9c46087bc16c82ffceca6df
+Merge: 0ab0da5557ab05c08aa1698e1570fbc9ef63df74
+
+Scope
+- Standalone synthetic Vulkan benchmark only.
+- No BufferCache integration, emulator runtime hook, game data, or FPS measurement.
+- Passing this gate authorizes only a separate disabled-by-default runtime prototype.
+
+Method
+- Sizes: 64, 256, and 512 KiB.
+- Ten warmups per mode and size.
+- 100 rounds; 200 measured samples per mode and size.
+- Alternating ABBA / BAAB ordering with A=shadow and B=direct imported host memory.
+- Every sample verifies the full buffer range after the GPU fill.
+- Wall timing covers submit through fence completion; GPU-fill time uses timestamps.
+
+Five validation-enabled replicate cross-run medians
+size_kib=64 direct_wall_delta_pct=-9.697
+size_kib=256 direct_wall_delta_pct=-14.396
+size_kib=512 direct_wall_delta_pct=-17.906
+
+Five normal replicate cross-run medians
+size_kib=64 direct_wall_delta_pct=-10.600
+size_kib=256 direct_wall_delta_pct=-16.191
+size_kib=512 direct_wall_delta_pct=-20.570
+
+GPU-fill result
+- Across 30 size/replicate comparisons, the imported-path GPU-fill median was never higher.
+- GPU-fill median delta range: unchanged through -2.564% at a 40 ns timer resolution.
+
+Exact merged artifact
+- Binary size: 44192 bytes
+- Binary SHA-256: 58d304f8c1213c379c3fa0957f26f2b8fd5c9a96b5b971737951931ca473067d
+- Exact validation output size: 1864 bytes
+- Exact validation output SHA-256: d9dc2dcf285cfdec79f488a3b79e34f363de6e7f0772dd9ccfc52c8e0026781f
+- Exact validation result: pass; no validation message.
+
+Local raw replicate fingerprints
+validation-run-1.txt dd344a3166bd6f4ebf3dc4833c7010c2abdec8767ccaa63c3b29d9d263414767
+validation-run-2.txt 6e9155d519b8c708c0de5c788bd4ea17d7f906821a82157bd437b685051bc8e2
+validation-run-3.txt 32b722cf93432154297a8401ca48bca2af664b935636158b846e7dba4b7c43cd
+validation-run-4.txt 9a42e086672a9ac67b92f7349aed8158c25f3093803b43787149f28bdae1b897
+validation-run-5.txt f6e599b3c562b66094eef49aa8ebf263720b2f11c011a8bd70bd8be4a76e3b38
+release-run-1.txt 307548bcc66660b3c142d11eaed8bbde6b9b17b44145fab7cbb6bc51394aeb94
+release-run-2.txt f83c0f8d41a207621dcc48d17472328f2e6be4c2da9115e65de8a7473ad7a317
+release-run-3.txt 1f75efaebbf8d4397d47c23a9a1d61d1dd7fce371dfdf8a6de0732954205b995
+release-run-4.txt 1cf115c3d283b5d2557eabbf29f748a36cb8ef2c0f7f8a044b2aad16e4e15bc9
+release-run-5.txt 970a507facba98927db66409501f45b19a0d082bc2992ab02683a3dbe5c3f0f9
+
+Decision
+- The selective synthetic benchmark passes.
+- Direct import consistently reduced submit-to-fence wall time in this probe and did not raise median GPU-fill time.
+- No emulator or game performance claim follows from this result.
+- Next gate: a separate opt-in runtime prototype with foreground correctness and matched performance A/B.

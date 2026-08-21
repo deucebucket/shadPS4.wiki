@@ -1,0 +1,15 @@
+gpu=AMD Custom GPU 0932 (RADV VANGOGH)
+extension=VK_EXT_external_memory_host available=1
+min_imported_host_pointer_alignment=4096
+buffer_usage=0x1f3 external_features=0x4 compatible_handles=0x80 importable=1
+buffer_requirement_size=524288 buffer_requirement_alignment=16 host_allocation_size=524288 host_pointer_alignment=4096
+pointer_memory_type_bits=0x20 buffer_memory_type_bits=0x7ad compatible_memory_type_bits=0x20
+imported_memory_type=5 imported_memory_flags=0xe
+device_memory_type=0 device_memory_flags=0x1
+iterations=100 cpu_to_gpu_to_readback=pass gpu_to_imported_host=pass elapsed_ms=27.793 average_ms=0.278
+benchmark_config=sizes_kib:64,256,512 warmups_per_mode=10 rounds=100 samples_per_mode=200 order=ABBA_BAAB A=shadow B=imported wall_scope=submit_to_fence gpu_scope=fill
+benchmark size_kib=64 samples_per_mode=200 shadow_wall_median_us=61.646 shadow_wall_p95_us=69.411 imported_wall_median_us=55.666 imported_wall_p95_us=63.871 direct_wall_delta_pct=-9.701 shadow_gpu_fill_median_us=1.520 shadow_gpu_fill_p95_us=1.640 imported_gpu_fill_median_us=1.520 imported_gpu_fill_p95_us=1.560 imported_gpu_fill_delta_pct=0.000
+benchmark size_kib=256 samples_per_mode=200 shadow_wall_median_us=75.436 shadow_wall_p95_us=102.282 imported_wall_median_us=64.236 imported_wall_p95_us=87.931 direct_wall_delta_pct=-14.848 shadow_gpu_fill_median_us=3.040 shadow_gpu_fill_p95_us=3.200 imported_gpu_fill_median_us=3.040 imported_gpu_fill_p95_us=3.120 imported_gpu_fill_delta_pct=0.000
+benchmark size_kib=512 samples_per_mode=200 shadow_wall_median_us=86.061 shadow_wall_p95_us=105.881 imported_wall_median_us=70.736 imported_wall_p95_us=92.431 direct_wall_delta_pct=-17.808 shadow_gpu_fill_median_us=5.120 shadow_gpu_fill_p95_us=5.200 imported_gpu_fill_median_us=5.120 imported_gpu_fill_p95_us=5.200 imported_gpu_fill_delta_pct=0.000
+benchmark_result=pass
+result=pass

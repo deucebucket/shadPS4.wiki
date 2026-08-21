@@ -33,6 +33,8 @@
 - [Merged upstream input sync PR #60](https://github.com/deucebucket/shadPS4/pull/60)
 - [Completed external host-memory probe #61](https://github.com/deucebucket/shadPS4/issues/61)
 - [Merged external host-memory probe PR #62](https://github.com/deucebucket/shadPS4/pull/62)
+- [Completed balanced external-host benchmark #63](https://github.com/deucebucket/shadPS4/issues/63)
+- [Merged external-host benchmark PR #64](https://github.com/deucebucket/shadPS4/pull/64)
 
 ## Fork
 
