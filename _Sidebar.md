@@ -12,6 +12,8 @@
 - [Worker-placement result #39](https://github.com/deucebucket/shadPS4/issues/39)
 - [Merged worker selector PR #40](https://github.com/deucebucket/shadPS4/pull/40)
 - [Rejected 256 KiB readback #41](https://github.com/deucebucket/shadPS4/issues/41)
+- [Fault-site result #42](https://github.com/deucebucket/shadPS4/issues/42)
+- [Merged fault-site diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43)
 
 ## Fork
 
