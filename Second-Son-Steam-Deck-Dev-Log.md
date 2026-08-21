@@ -294,6 +294,70 @@ Fresh safe control — correct cannery lighting and scene:
 
 Decision: **rejected, no source PR, and no performance win**. The existing backend does not cover the read-fault behavior required by this workload.
 
+## Readback finish split merged — issue #29 / PR #30 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** [PR #30](https://github.com/deucebucket/shadPS4/pull/30) added opt-in counters that split each precise-readback finish into queue submission and GPU timeline waiting. It merged into the owned `deck-second-son` branch, and its exact-commit foreground run exited normally with correct cannery gameplay at 7.50 median FPS.
+- **What it means:** command submission is not the large cost. Across 63 intervals, only 2.07% of finish time was submission; 97.92% was waiting for the GPU timeline.
+- **Why:** **submission** sends queued commands to the GPU; the **timeline wait** blocks until the GPU reaches the required completion point. Measuring them separately shows that optimizing the small submission slice cannot recover most of the current readback stall.
+- **What the next test proves — Unknown:** the next candidate must reduce or safely combine timeline waits while keeping backing-memory, tracker, and page-protection transitions ordered on `GpuComm`.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | GPU timeline waiting dominates measured precise-readback finish time. | 38,400.903 ms wait out of 39,214.963 ms finish across 63 intervals; 97.92% weighted share |
+| **Proven** | Queue submission is a small part of that finish time. | 812.673 ms total; 2.07% weighted share |
+| **Proven** | The measurement build preserved foreground reachability and correctness. | Exit 0; correct cannery, Delsin, lighting/materials, and objective; 7.50 median FPS |
+| **Unknown** | Which correctness-preserving wait-reduction/coalescing design can improve gameplay. | No optimization was implemented or measured by this PR |
+
+![Correct foreground gameplay with finish-split counters](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-finish-split-foreground.png)
+
+### Exact source, build, and foreground evidence
+
+- Tracking: [issue #29](https://github.com/deucebucket/shadPS4/issues/29), closed completed
+- Result note: [issue #29 comment](https://github.com/deucebucket/shadPS4/issues/29#issuecomment-5372747028)
+- Merged change: [PR #30](https://github.com/deucebucket/shadPS4/pull/30)
+- Source commit: `6ccd4e8bbace51e9295178d704867166b99b526d`
+- Merge commit: `dd62907ebf5a4d15d7517fbe4ee8d357d6259e90`
+- Pre-merge binary: 374,175,536 bytes
+- Pre-merge binary SHA-256: `ecfbc0f62df4d05541e05ac63f793307220c77c081f227afb2c4054b761d0b71`
+- Exact run: `/home/deck/Games/shadPS4-second-son/runs/20260821-114534-fork`
+- Exit status: 0
+- Samples: 1,524
+- Median FPS: **7.50**
+- Median frame time: **133.32 ms**
+- Median CPU load: **56.13%**
+- Median GPU load: **49%**
+- Screenshot source: `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-readback-finish-split-foreground.png`
+- Published screenshot: [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-finish-split-foreground.png), 2,083,897 bytes
+- Screenshot SHA-256: `10e91abda73682b6233484f370178dda499371b78da5008bde93d6dd83eb613f`
+
+### Exact 63-interval timing breakdown
+
+| Component | Total | Weighted share of finish |
+|---|---:|---:|
+| Queue submission | 812.673 ms | **2.07%** |
+| GPU timeline wait | 38,400.903 ms | **97.92%** |
+| Full finish path | 39,214.963 ms | 100% |
+
+Individual interval wait shares ranged from **90.3% to 98.5%**. This repeated dominance across the run—not one isolated sample—is what identifies timeline waiting as the next target.
+
+### Merge and current diagnostic state
+
+- Measurement only; counters are opt-in and the normal default path is unchanged.
+- Synchronous completion, the 512 KiB coherence window, and `GpuComm` tracker ordering remain intact.
+- `ENABLE_USERFAULTFD=OFF` remains selected.
+- Current post-merge diagnostic binary: 374,175,528 bytes
+- Current diagnostic binary SHA-256: `be26b34e0cb7e968b7ff2a417b3ba267caf2acaaf72331ad0b781b3354f3d3ce`
+- Diagnostic shortcut uses the current post-merge binary.
+- Dedicated worktrees `/home/deck/Projects/shadPS4-deck-runtime` and `/home/deck/Projects/shadPS4-sync-clean` are both at `dd62907ebf5a4d15d7517fbe4ee8d357d6259e90`.
+- Remote topic branch `diag/readback-finish-breakdown` was pruned after merge.
+- Upstream remains fetch-only and untouched; no other project was changed.
+
+Decision: **merged as behavior-neutral, opt-in measurement—not as a performance improvement**. The next optimization target is the number or duration of safe timeline waits, not queue submission.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -379,6 +443,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - Readback-window A/B kept 512 KiB after 4, 64, and 256 KiB produced no median-FPS win.
 - [Issue #27](https://github.com/deucebucket/shadPS4/issues/27) closed as not planned after a local-only deferred-completion prototype produced almost-black rendering and a page-protection assertion. No commit was pushed and no PR was opened.
 - [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) rejected the existing optional `userfaultfd` backend: it missed CPU read faults, degraded the scene, and regressed median FPS from 7.50 to 2.86. Source remained unchanged and no PR was opened.
+- [PR #30](https://github.com/deucebucket/shadPS4/pull/30) merged opt-in finish-split counters at `dd62907ebf5a4d15d7517fbe4ee8d357d6259e90`; issue #29 closed completed after correct exact-commit foreground proof showed a 97.92% weighted GPU-wait share.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -400,6 +465,8 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [Readback PR #24](https://github.com/deucebucket/shadPS4/pull/24) | Merged | Counters and selectable 512 KiB control in `deck-second-son` |
 | [Deferred completion #27](https://github.com/deucebucket/shadPS4/issues/27) | Closed; not planned | Local-only prototype rejected on rendering/assertion correctness |
 | [`userfaultfd` A/B #28](https://github.com/deucebucket/shadPS4/issues/28) | Closed; not planned | Missing read-fault coverage and 61.9% FPS regression; no source change |
+| [Finish split #29](https://github.com/deucebucket/shadPS4/issues/29) | Closed; completed | 63-interval foreground proof identified GPU timeline waiting |
+| [Finish counters PR #30](https://github.com/deucebucket/shadPS4/pull/30) | Merged | Opt-in measurement; default runtime behavior unchanged |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -418,16 +485,16 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** readback counters are merged; smaller windows showed no FPS win; deferred completion failed rendering and asserted; `userfaultfd` missed read faults and regressed speed; and every simple sleeping-lock variant regressed the spin control.
-- **What it means:** the current controls remain the safest measured choice. The next change needs finer evidence rather than another window-size or generic mutex guess.
-- **Why:** a **scheduler completion** forces the emulator to wait for queued GPU work, while a contended lock controls when host threads can continue. Both can create idle time, but the existing A/B results do not yet identify a safe shortcut.
-- **What the next test proves — Unknown:** tracker/protection ownership instrumentation must establish a safe readback handoff boundary; separately, per-bucket contention timing will distinguish a truly hot shared bucket from broad lock overhead and operating-system wake latency.
+- **What happened — Proven:** readback counters are merged; smaller windows showed no FPS win; unsafe deferred completion and `userfaultfd` paths failed; and finish-split measurement now attributes 97.92% of finish time to the GPU timeline wait.
+- **What it means:** the current controls remain the safest measured choice, and queue submission is too small to be the main optimization target.
+- **Why:** a **scheduler completion** forces the emulator to wait until queued GPU work reaches a required timeline point. PR #30 preserves that behavior and measures it without changing the default path.
+- **What the next test proves — Unknown:** a narrow wait-reduction or safe-coalescing candidate must preserve every `GpuComm` tracker/protection transition; separately, per-bucket contention timing will test the sleep-queue hotspot.
 
-1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, readback statistics enabled, `512` KiB, and `spin` selected; do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
-2. Before another deferred-completion prototype, instrument and prove the complete backing-memory, tracker, and page-protection ownership/order exposed by [issue #27](https://github.com/deucebucket/shadPS4/issues/27).
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, and `spin` selected; keep finish-split counters opt-in and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
+2. Design the smallest experiment that reduces or safely combines GPU timeline waits while leaving backing-memory, tracker, and page-protection ownership/order on `GpuComm`.
 3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
-4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and task-clock/cycle windows.
-5. Require correct rendering and process completion before interpreting performance; never promote invalid FPS, lower CPU, or lower power as speed when correctness or frame time regresses.
+4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and timing counters.
+5. Require correct rendering and process completion before interpreting performance; measurement code alone is not a speedup.
 
 ## How to reproduce benchmarks
 
