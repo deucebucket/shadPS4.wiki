@@ -19,7 +19,7 @@ The screenshot above proves visible, controllable cannery gameplay with the expe
 - **What happened — Proven:** [PR #23](https://github.com/deucebucket/shadPS4/pull/23) merged the current fork GPU source into the Deck runtime, and [PR #24](https://github.com/deucebucket/shadPS4/pull/24) merged precise-readback measurement. A foreground descendant run reached correct controllable gameplay.
 - **What it means:** the emulator can now measure a major correctness cost while running the real scene. The current speed remains far below the playable target.
 - **Why:** a **precise GPU readback** makes host graphics data safely visible to the emulated PS4 CPU. One measured 128-request interval downloaded 14,513,536 bytes for only 1,024 guest-requested bytes—a 14,173.4× amplification—and spent 32.3% of wall time finishing that work.
-- **What the next test proves — Unknown:** merged [PR #32](https://github.com/deucebucket/shadPS4/pull/32) found overlapping demand—31.66% of requests arrived behind another outstanding readback, with average depth 1.713 and maximum 6. The next gate is a separate, bounded `GpuComm` batching experiment that must preserve each request's writeback/tracker completion.
+- **What the next test proves — Unknown:** closed [PR #34](https://github.com/deucebucket/shadPS4/pull/34) showed that queue depth did not translate into shareable GPU waits: batch2 eliminated only 1 of 3,905 finishes. Any next design must first identify requests that still have independent downloads after preparation, not merely requests that overlap in the queue.
 
 ## Current merged runtime and safe selection
 
@@ -30,7 +30,7 @@ The screenshot above proves visible, controllable cannery gameplay with the expe
 - **Why:** measurement separates time spent finishing GPU readbacks from guesses based only on total CPU/GPU use. The 512 KiB readback window remains the control because 4, 64, and 256 KiB did not improve median FPS.
 - **What the next test proves — Unknown:** [draft PR #26](https://github.com/deucebucket/shadPS4/pull/26) is only an A/B harness for sleep-queue locks. It is unmerged and must not be promoted unless a successor equals or beats the spin control without regressions.
 
-Safe selected state: `deck-second-son` includes merged PR #32 at `9f0c6dc2e0085644de67265aa7adb3d485825911`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled for the diagnostic shortcut; readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). The shortcut retains the exact merged binary, counters remain opt-in, and normal default behavior is unchanged. Upstream remains fetch-only and untouched.
+Safe selected state: `deck-second-son` remains at merge `9f0c6dc2e0085644de67265aa7adb3d485825911`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled for the diagnostic shortcut; readback window `512` KiB; sleep-queue lock `spin`. The shortcut retains the exact merged binary, both worktrees are clean/synchronized, and no emulator is running. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -43,6 +43,8 @@ Safe selected state: `deck-second-son` includes merged PR #32 at `9f0c6dc2e00856
 - [Merged timing counters PR #30](https://github.com/deucebucket/shadPS4/pull/30) — opt-in measurement, behavior-neutral by default
 - [Completed queue-depth issue #31](https://github.com/deucebucket/shadPS4/issues/31) — measures overlapping readback demand before batching
 - [Merged queue-depth counters PR #32](https://github.com/deucebucket/shadPS4/pull/32) — reviewed opt-in measurement; no behavior change
+- [Rejected batch2 issue #33](https://github.com/deucebucket/shadPS4/issues/33) — closed not planned after negligible finish reduction
+- [Closed-unmerged draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) — source preserved for the negative experiment
 - [Sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — current measurement gate
 - [Draft sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — experimental harness, intentionally unmerged
 
@@ -59,13 +61,14 @@ Safe selected state: `deck-second-son` includes merged PR #32 at `9f0c6dc2e00856
 | Linux `userfaultfd` | Rejected: no recorded read faults, degraded visuals, 2.86 vs 7.50 median FPS | [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) |
 | Finish breakdown | 97.92% GPU timeline wait / 2.07% submission across 63 intervals | [PR #30](https://github.com/deucebucket/shadPS4/pull/30) |
 | Outstanding depth | 31.66% queued arrivals; average depth 1.713; maximum 6 | [PR #32](https://github.com/deucebucket/shadPS4/pull/32) |
+| Bounded batch2 | Rejected: only 1 of 3,905 finishes eliminated (0.026%); 6.66 FPS | [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) / [PR #34](https://github.com/deucebucket/shadPS4/pull/34) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Active experiment | Sleep-queue A/B harness is draft and unmerged | [Issue #25](https://github.com/deucebucket/shadPS4/issues/25) / [PR #26](https://github.com/deucebucket/shadPS4/pull/26) |
 
 ## Next gates
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, the 512 KiB window, and the original spin lock selected; keep the new counters opt-in.
-2. Open a separate bounded `GpuComm` batching experiment that combines only compatible waits and preserves each request's backing-memory writeback and tracker completion.
+2. Before another batch design, instrument whether two overlapping requests retain separate dirty downloads after preparation; simple queue-level batch2 is rejected.
 3. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Re-test any successor against its matched foreground control; do not treat measurement code, lower CPU use, or an invalid high-FPS overlay as a speed win.
 5. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) draft and unmerged unless a measured successor clears the gameplay, rendering, audio, control, and stability gates.

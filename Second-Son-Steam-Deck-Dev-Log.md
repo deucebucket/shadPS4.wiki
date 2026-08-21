@@ -450,6 +450,87 @@ Exact postmerge binary in Steam/Gamescope, visibly showing Delsin, the correct c
 
 Decision: **merged as reviewed, opt-in measurement with no behavior change and no performance win claimed**. The next gate is a separate bounded `GpuComm` batching experiment that preserves per-request writeback and tracker completion.
 
+## Rejected bounded batch2 — issue #33 / closed PR #34 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a default-off batch limit of two kept preparation, finish, writeback, and tracker work on `GpuComm`, then released waiting threads only after every request completed. The foreground run was correct and exited 0, but it eliminated only **1 of 3,905** finishes—0.026%—and remained flat at 6.66 FPS versus 6.67 for the exact merged build.
+- **What it means:** queue overlap did not equal redundant GPU waits. The extra batching machinery had essentially no useful work to combine, so [draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) was closed without merging.
+- **Why — Proven observation:** the second paired request almost always became a **no-download** request because preparation of the first request had already covered or removed the overlapping GPU-modified range. The original synchronous path therefore would not have performed a second finish for that request anyway.
+- **What the next test proves — Unknown:** before another batch design, instrumentation must identify overlapping requests that still retain separate dirty downloads after preparation. Queue depth alone is not a sufficient selection rule.
+
+### What this result rules out
+
+- **Ruled out:** simple queue-level batch2 as a meaningful finish-reduction strategy for this workload.
+- **Ruled out:** treating outstanding request depth by itself as proof of duplicate GPU waits.
+- **Not ruled out:** a narrower strategy that proves two compatible dirty downloads still exist before combining their waits.
+
+### Exact result
+
+| Metric | Batch2 result |
+|---|---:|
+| Complete intervals | 38 |
+| Requests | 4,864 |
+| Queued arrivals | 1,285 (**26.42%**) |
+| Average outstanding depth | **1.659** |
+| Maximum outstanding depth | **6** |
+| Shared requests | 1,274 |
+| Average observed batch size | **1.262** |
+| Maximum batch size | **2** |
+| Downloads | 3,905 |
+| GPU finishes | 3,904 |
+| Finishes eliminated | **1 (0.026%)** |
+| GPU timeline wait share | **97.73%** |
+
+The candidate's median was **6.66 FPS / 150.08 ms**, effectively flat against the exact merged build's **6.67 FPS**. With only one finish removed, the added queue and lifecycle complexity was not justified.
+
+![Correct but ineffective batch2 foreground run](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-batch2-dirty-smoke.png)
+
+### Exact foreground and artifact evidence
+
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-122238-fork`
+- Exit status: 0
+- Samples: 1,198
+- Median FPS: **6.66**
+- Median frame time: **150.08 ms**
+- Median CPU load: **42.27%**
+- Median GPU load: **42%**
+- Screenshot source: `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-readback-batch2-dirty-smoke.png`
+- Published screenshot: [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-batch2-dirty-smoke.png), 2,187,682 bytes
+- Screenshot SHA-256: `e6f1fbdaa01b53fe550ff1c830dec72a79831f2c39938a26823be0bf422b8d38`
+- Compressed console log source: `/home/deck/Games/shadPS4-second-son/runs/20260821-122238-fork/console.log.gz`
+- Published compressed log: [console.log.gz](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-batch2-console.log.gz), 14,907 bytes
+- Compressed log SHA-256: `4883425d6e14a4a6874136cd48208bc728ca3b8abd69913f4d38c5ecd5845ea2`
+
+### Mechanism and source disposition
+
+The experimental path was default-off and bounded to at most two queued requests:
+
+1. `GpuComm` prepared each request and its download.
+2. `GpuComm` performed the shared finish.
+3. `GpuComm` completed every backing-memory writeback and tracker update.
+4. Waiting guest threads were released only after all completed.
+
+- Tracking: [issue #33](https://github.com/deucebucket/shadPS4/issues/33), closed not planned
+- Result comment: [issue #33 final evidence](https://github.com/deucebucket/shadPS4/issues/33#issuecomment-5373106878)
+- Rejected draft: [PR #34](https://github.com/deucebucket/shadPS4/pull/34), closed and not merged
+- Preserved source commit: `0b1873a07f551ce9ad71bd7a4793dc41cd9af6a6`
+- Rejected binary: `/home/deck/Games/shadPS4-second-son/builds/issue33-local-batch2-rejected/shadps4`
+- Rejected binary size: 374,511,792 bytes
+- Rejected binary SHA-256: `54a109234c01c4e1556938cbf81870687f677b318c36da46ce2ca762f6899e7f`
+
+### Restored safe state
+
+- Diagnostic shortcut: exact merge `9f0c6dc2e0085644de67265aa7adb3d485825911`
+- Restored binary SHA-256: `70af0f0fc30a876c105346549fcf1f43d6d468141dcdc83b8a454f9592c383aa`
+- Batch limit: `1`
+- Worktrees `/home/deck/Projects/shadPS4-deck-runtime` and `/home/deck/Projects/shadPS4-sync-clean`: synchronized and clean at `9f0c6dc2e0085644de67265aa7adb3d485825911`
+- Topic branch `perf/readback-batch2`: pruned locally and remotely
+- Emulator process: not running
+- Upstream remains untouched.
+
+Decision: **rejected; PR closed without merge**. The finish reduction was effectively zero, performance was flat, and the added complexity was unjustified.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -501,10 +582,11 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 
 - CMake flag: `ENABLE_USERFAULTFD=OFF`
 - `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
+- `/home/deck/Games/shadPS4-second-son/readback-batch-limit.txt`: `1`
 - `/home/deck/Games/shadPS4-second-son/sleepq-lock.txt`: `spin`
 - `/home/deck/Games/shadPS4-second-son/sleepq-spins.txt`: `256` (ignored while spin mode is selected)
 - Emulator process: not running
-- `deck-second-son`: current through merged PR #24
+- `deck-second-son`: exact merged PR #32 state, `9f0c6dc2e0085644de67265aa7adb3d485825911`
 - Upstream: fetch-only and untouched
 
 ## Chronological progress
@@ -537,6 +619,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) rejected the existing optional `userfaultfd` backend: it missed CPU read faults, degraded the scene, and regressed median FPS from 7.50 to 2.86. Source remained unchanged and no PR was opened.
 - [PR #30](https://github.com/deucebucket/shadPS4/pull/30) merged opt-in finish-split counters at `dd62907ebf5a4d15d7517fbe4ee8d357d6259e90`; issue #29 closed completed after correct exact-commit foreground proof showed a 97.92% weighted GPU-wait share.
 - [PR #32](https://github.com/deucebucket/shadPS4/pull/32) merged reviewed, opt-in outstanding-depth counters at `9f0c6dc2e0085644de67265aa7adb3d485825911`; issue #31 closed completed after premerge, immediate-control, and exact postmerge foreground proof.
+- [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) closed not planned and [draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) closed without merging after bounded batch2 eliminated only 1 of 3,905 finishes (0.026%) and remained flat at 6.66 FPS versus the exact merged build's 6.67 FPS.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -562,6 +645,8 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [Finish counters PR #30](https://github.com/deucebucket/shadPS4/pull/30) | Merged | Opt-in measurement; default runtime behavior unchanged |
 | [Outstanding depth #31](https://github.com/deucebucket/shadPS4/issues/31) | Closed; completed | 31.66% queued arrivals and maximum depth 6 in official run |
 | [Depth counters PR #32](https://github.com/deucebucket/shadPS4/pull/32) | Merged | Reviewed opt-in measurement; no behavior change |
+| [Bounded batch2 #33](https://github.com/deucebucket/shadPS4/issues/33) | Closed; not planned | Only 1 of 3,905 finishes eliminated (0.026%); no measurable speed win |
+| [Batch2 draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) | Closed; not merged | Rejected source remains inspectable at `0b1873a07f551ce9ad71bd7a4793dc41cd9af6a6` |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -580,13 +665,13 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** finish-split measurement attributes 97.92% of finish time to GPU waiting, and depth measurement found 31.66% of requests arriving behind another outstanding readback with maximum depth 6.
-- **What it means:** there is measured overlap that a bounded batch might use, but no batching or performance gain exists yet.
-- **Why:** a **scheduler completion** waits for a GPU timeline point. Combining only compatible waits could reduce repeated completions, but every request must still receive its own backing-memory writeback and tracker completion on `GpuComm`.
-- **What the next test proves — Unknown:** a separate bounded batching A/B must prove both ordering correctness and a matched foreground speed improvement; separately, per-bucket contention timing will test the sleep-queue hotspot.
+- **What happened — Proven:** finish-split measurement attributes 97.92% of finish time to GPU waiting, and depth measurement found 31.66% of requests arriving behind another outstanding readback. The first bounded batch2 implementation then eliminated only 1 of 3,905 finishes (0.026%) and did not improve foreground FPS.
+- **What it means:** outstanding queue depth is not enough to find redundant GPU waits. The first request's preparation usually removed the overlapping dirty range, leaving the paired request with no download and no second finish to eliminate.
+- **Why:** a **scheduler completion** waits for a GPU timeline point only when a prepared request still needs a GPU-to-CPU download. Merely seeing two queued requests does not mean both would have paid that wait in the original synchronous path.
+- **What the next test proves — Unknown:** instrumentation must identify whether any overlapping prepared requests retain distinct dirty downloads. That evidence—not queue depth alone—will decide whether a narrower batching design is justified; separately, per-bucket contention timing will test the sleep-queue hotspot.
 
-1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, and `spin` selected; keep finish-split counters opt-in and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
-2. Create a separate bounded `GpuComm` batching A/B that combines only compatible waits while preserving per-request backing-memory writeback, tracker completion, and page-protection order.
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, and `spin` selected; keep finish-split counters opt-in and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
+2. Instrument whether overlapping requests retain separate dirty downloads after preparation. Do not retry simple queue-level batching based only on outstanding depth.
 3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and timing counters.
 5. Require correct rendering and process completion before interpreting performance; measurement code alone is not a speedup.
