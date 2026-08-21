@@ -1,0 +1,63 @@
+Issue 53 second caller-specific 256 KiB readback-window C-A-A-C
+Recorded: 2026-08-21
+
+Implementation
+  commit: 7243be5954ed6ea1d26bb498eae8b09dcfbc77a1
+  binary_bytes: 374296576
+  binary_sha256: 0fa9f674fdfde53d3a1c35578007784b5e5ffebfba4e8983e5c018a9e8fc50c6
+  control_selector: 0x809b1dfe:256
+  candidate_selector: 0x809b1dfe:256,0xb49827:256
+  global_window_kib: 512
+  readback_stats: 1
+  sleepq_stats: 0
+  workers: 0,1,6,7
+
+Correctness smoke
+  run: 20260821-171039-fork
+  both selector log lines present
+  correct lit-cannery rendering
+  scripted W input moved Delsin and advanced the tutorial
+  PipeWire 48000 Hz stereo main output live
+  exit: 0
+  GPU high restored to auto
+
+Stationary final-600 medians
+  C1 20260821-171342-fork: fps=8.597990 frametime_ms=116.306000
+  A1 20260821-171621-fork: fps=8.593580 frametime_ms=116.366000
+  A2 20260821-171858-fork: fps=8.588890 frametime_ms=116.429500
+  C2 20260821-172115-fork: fps=8.579725 frametime_ms=116.554000
+
+Two-run averages
+  control_fps=8.588857
+  candidate_fps=8.591235
+  candidate_delta_fps_pct=+0.027681
+  control_frametime_ms=116.430000
+  candidate_frametime_ms=116.397750
+  candidate_delta_frametime_pct=-0.027699
+
+Tail-eight interval pair averages
+  control_downloaded_bytes=143412864
+  candidate_downloaded_bytes=145718560
+  candidate_delta_downloaded_bytes_pct=+1.607733
+  control_finish_ms=1788.334
+  candidate_finish_ms=2731.075
+  candidate_delta_finish_pct=+52.716159
+  control_request_rate_per_s=118.078
+  candidate_request_rate_per_s=80.847
+  candidate_delta_request_rate_pct=-31.530852
+
+Limits
+  Request mix varied between runs, so counter deltas are not perfectly causal.
+  The measured FPS/frame-time difference is noise and provides no promotion evidence.
+
+Decision
+  Reject the second caller-specific window. Do not merge PR 54.
+  Preserve the accepted single-site selector 0x809b1dfe:256.
+
+Completion snapshot
+  issue 53: closed not planned
+  PR 54: closed draft, unmerged
+  accepted source: b962c584cd54b3292e1059f8a4e4daac02c67661
+  readback_stats: 1
+  GPU: auto
+  no emulator running

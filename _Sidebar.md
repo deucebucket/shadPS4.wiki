@@ -23,6 +23,8 @@
 - [Completed main Steam shortcut #50](https://github.com/deucebucket/shadPS4/issues/50)
 - [Rejected counters-off performance #51](https://github.com/deucebucket/shadPS4/issues/51)
 - [Merged readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52)
+- [Rejected second-site window #53](https://github.com/deucebucket/shadPS4/issues/53)
+- [Closed unmerged multi-site draft #54](https://github.com/deucebucket/shadPS4/pull/54)
 
 ## Fork
 

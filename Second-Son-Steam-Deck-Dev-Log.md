@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut now carries its correct computed AppID, and its stable launcher now honors the validated `readback-stats.txt` profile. The true counters-off smoke reached the correctly lit cannery, opened 48 kHz stereo, emitted no counter reports, and exited 0.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. A second caller-specific 256 KiB readback rule passed correctness—including scripted movement—but failed its C‑A‑A‑C performance gate and was not retained.
 
-The game is still **not playable**. The valid same-main counters-on/off pair measured identical 8.594 median FPS, so counters off was rejected as a performance promotion. The launcher correctness fix remains merged; readback counters are restored on for development evidence.
+The game is still **not playable**. The second-site candidate changed two-run median FPS by only +0.027681% and median frame time by −0.027699%, while its average tail-eight finish time rose 52.716159%. Issue #53 and draft PR #54 are closed without promotion or merge; the accepted single-site profile is restored.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the first intended-off run exposed a dead profile file because the log still resolved counters to `1`. PR #52 fixed the launcher, and a valid on/off pair found no median-FPS benefit from disabling the counters.
-- **What it means:** the configuration switch is real now, but it is diagnostic—not a faster play profile. Counters remain on so future runs retain readback evidence.
-- **Why:** **precise-readback counters** measure when emulated GPU work must be made visible to the CPU. They do not change that synchronization. Removing their bookkeeping changed mean FPS by −0.208% and median frame time by +0.004% in the valid pair.
-- **What the next test proves — Unknown:** the next useful optimization must reduce actual synchronization work while preserving rendering, audio, controls, run-state proof, and foreground pacing.
+- **What happened — Proven:** the experiment added `0xb49827:256` to the accepted `0x809b1dfe:256` site rule, proved both rules activated, then measured a flat C‑A‑A‑C result.
+- **What it means:** multi-site selection is technically possible, but this second site is not useful enough to keep. The draft PR closed unmerged and the topic was pruned.
+- **Why:** a **caller-specific window** narrows downloads only for one exact emulated instruction. The candidate changed which requests arrived, but did not reduce visible frame cost reproducibly.
+- **What the next test proves — Unknown:** the next design needs a better causal target and must improve matched moving gameplay while keeping rendering, audio, input, and teardown correct.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1672,6 +1672,109 @@ The reverse counters-on run `/home/deck/Games/shadPS4-second-son/runs/20260821-1
 
 Decision: **keep PR #52's validated launcher control, but keep counters on and reject counters off as a performance profile.**
 
+## Second caller-specific readback window rejected — issue #53 / draft PR #54 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a multi-site prototype added a 256 KiB window for guest PC `0xb49827` beside the accepted `0x809b1dfe` rule. It built, selected both rules, rendered correctly, accepted scripted input, and exited cleanly; the repeated performance comparison remained flat.
+- **What it means:** correctness alone is not enough to keep an optimization. Draft PR #54 is closed unmerged because the second rule produced no FPS/frame-time win and candidate finish time was substantially higher in the sampled tails.
+- **Why:** a **guest PC** is the emulated instruction address that triggered a readback. A site list can apply a narrower window to more than one exact caller, but every added rule must reduce real foreground cost—not merely change the number or mix of requests.
+- **What the next test proves — Unknown:** a successor must first identify a caller whose isolated bytes and waits predict a measurable frame-cost reduction, then reproduce that benefit in matched moving gameplay.
+
+### Scope and success condition
+
+The experiment tested whether the already identified eboot write caller `0xb49827` benefited from its own 256 KiB window in addition to the accepted libc caller `0x809b1dfe`. Promotion required:
+
+1. valid, fail-closed parsing and both intended selector log lines;
+2. correct foreground rendering, input, audio, exit, and GPU restoration;
+3. repeatable C‑A‑A‑C FPS/frame-time improvement, with readback counters moving in a supportable direction.
+
+The implementation and correctness gates passed. The performance gate failed.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | The multi-site parser and launcher activated `0x809b1dfe:256` and `0xb49827:256`; invalid input failed closed. | Validation matrix and two smoke log lines |
+| **Proven** | The candidate rendered the lit cannery correctly, moved Delsin with scripted `W`, advanced the tutorial, kept 48 kHz stereo, exited 0, and restored GPU `auto`. | Smoke run and before/after screenshots |
+| **Proven** | Two-run average median FPS changed only +0.027681% and median frame time −0.027699%. | Exact C‑A‑A‑C comparison |
+| **Inference** | The second-site rule does not provide useful benefit in this stationary scene. | Flat frame result plus +52.716159% candidate finish time |
+| **Unknown** | How much of the counter delta came from the rule versus ordinary request-mix variation. | Requests and rates varied between runs; counters are not perfectly causal |
+
+### Implementation and correctness proof
+
+- Implementation commit: [`7243be5954ed6ea1d26bb498eae8b09dcfbc77a1`](https://github.com/deucebucket/shadPS4/commit/7243be5954ed6ea1d26bb498eae8b09dcfbc77a1)
+- Experimental binary: 374,296,576 bytes, SHA-256 `0fa9f674fdfde53d3a1c35578007784b5e5ffebfba4e8983e5c018a9e8fc50c6`
+- Validation: full build/link, `bash -n`, `git diff --check`, and launcher fail-closed matrix passed
+- [Draft PR #54](https://github.com/deucebucket/shadPS4/pull/54): 3 files, 132 insertions, 32 deletions; closed unmerged
+- Smoke: `/home/deck/Games/shadPS4-second-son/runs/20260821-171039-fork`
+- Active selectors: `0x809b1dfe:256` and `0xb49827:256`
+
+![Correct lit-cannery smoke before scripted input](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-smoke-before-input.png)
+
+![After scripted W input moved Delsin and advanced the tutorial](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-smoke-after-input.png)
+
+The two clean screenshots are not a visual-quality before/after. Together they prove the experimental build remained correctly rendered and responded to input far enough to move Delsin and advance from the objective prompt to the right-stick tutorial. PipeWire's 48 kHz stereo main output remained live, the process exited 0, and the session guard restored GPU `high` to `auto`.
+
+### Stationary C‑A‑A‑C performance result
+
+Every run used the exact same experimental binary and foreground route. **C** retained only `0x809b1dfe:256`; **A** added `0xb49827:256`. Each run preserved the correct scene, screenshots, exit 0, and GPU restoration. The decision uses final-600 medians.
+
+| Run | Variant | Median FPS | Median frame time |
+|---|---|---:|---:|
+| `20260821-171342-fork` | C1 | 8.597990 | 116.306000 ms |
+| `20260821-171621-fork` | A1 | 8.593580 | 116.366000 ms |
+| `20260821-171858-fork` | A2 | 8.588890 | 116.429500 ms |
+| `20260821-172115-fork` | C2 | 8.579725 | 116.554000 ms |
+
+| Two-run average | Control | Candidate | Candidate delta |
+|---|---:|---:|---:|
+| Median FPS | 8.588857 | 8.591235 | +0.027681% |
+| Median frame time | 116.430000 ms | 116.397750 ms | −0.027699% |
+| Tail-eight downloaded bytes | 143,412,864 | 145,718,560 | +1.607733% |
+| Tail-eight finish total | 1,788.334 ms | 2,731.075 ms | +52.716159% |
+| Tail-eight request rate | 118.078/s | 80.847/s | −31.530852% |
+
+![C1 control HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c1-hud.png)
+
+![A1 candidate HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a1-hud.png)
+
+The +0.027681% FPS and −0.027699% frame-time changes are noise, not a speedup. The request mix varied, so the counter deltas are not perfectly causal; nevertheless, +52.716159% finish time provides no support for promotion. The mechanism was not retained because it added parsing/runtime complexity without measurable foreground benefit.
+
+### Published exact evidence
+
+The performance summaries below describe each full run; the compact comparison record preserves the exact final-600 decision values. The readback summaries are the final eight complete counter intervals.
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Smoke before input](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-smoke-before-input.png) | 3,301,588 bytes | `c718fc6978d9391017a2aee0658abac35a60b0df2e909e0aa451ee7ee3576dfe` |
+| [Smoke after input](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-smoke-after-input.png) | 3,376,409 bytes | `06c45c1646536fc041c42b670da6ce54923d27e1813ef3328aead6f22dd16443` |
+| [C1 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c1-hud.png) | 1,547,004 bytes | `dd8a4f84436db355a036f59585291ce27e3e5547aea65e3148ee43aa0317e58e` |
+| [A1 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a1-hud.png) | 1,513,168 bytes | `fb92cf9cc35271c55a7e1e7fcf8f0b65178387a3b4f231fe6548f19ddc40830b` |
+| [A2 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a2-hud.png) | 1,516,788 bytes | `53ede1fd37c9efc55e08f7bc4245a462242b603acb73bda8f2ec9bc978e6e3c7` |
+| [C2 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c2-hud.png) | 1,518,508 bytes | `26ef5997cb4a23e490a3a5a193e027ab82fbeb786ab117e3d68576306ec0e4a9` |
+| [Compact C‑A‑A‑C decision record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c-a-a-c-comparison.txt) | 2,067 bytes | `756679c16d854f0a02bb0b9a58522ce48ac316563c6ea70a5da0b85319c6bc52` |
+| [C1 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c1-performance-summary.txt) | 1,067 bytes | `f001ae32b9e36e9a2d58d845fe7fe159190c5f075c1aa6dd5930c0351722ca47` |
+| [A1 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a1-performance-summary.txt) | 1,067 bytes | `e1377a72e72bf1c7887302e385972099943861a8a95452a7712d827b978db632` |
+| [A2 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a2-performance-summary.txt) | 1,066 bytes | `3c137627003b12af060077ad851ea8f1dc23117799500838ddd04f5ec6b53126` |
+| [C2 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c2-performance-summary.txt) | 1,067 bytes | `59235b98f0b9ee17715990fcfcd998596cc63b13e97cd57376766b3af32c516f` |
+| [C1 readback tail](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c1-readback-tail8.txt) | 832 bytes | `742845971d9178d533fd3157d869f35aa3271ced3d2fbadacaaffd9baf2a5c87` |
+| [A1 readback tail](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a1-readback-tail8.txt) | 840 bytes | `94c936276d3ed59bd427b66da81eeafe209e99775f7d23b6bce8a80a7882fb6f` |
+| [A2 readback tail](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-a2-readback-tail8.txt) | 837 bytes | `072ebc481b833726ad2df8abfbb992d3e5444a0f9c867036f602e3312424409f` |
+| [C2 readback tail](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-multisite-c2-readback-tail8.txt) | 881 bytes | `c2cbb831e4839e68666592e557ed0ab61207f4a0acee38b47d4d4bfec619ec8c` |
+
+### Decision and restored state
+
+- [Issue #53](https://github.com/deucebucket/shadPS4/issues/53): closed not planned; [exact result](https://github.com/deucebucket/shadPS4/issues/53#issuecomment-5376029891)
+- [Draft PR #54](https://github.com/deucebucket/shadPS4/pull/54): closed unmerged; experiment preserved only in PR history
+- Topic branch: pruned locally/remotely
+- Stable `deck-runtime` worktree: clean/synchronized at safe source `b962c584cd54b3292e1059f8a4e4daac02c67661`
+- Safe selection: `0x809b1dfe:256`; readback statistics `1`; sleep-queue statistics `0`; workers `0,1,6,7`
+- Accepted-source `sync-clean` rebuild: 374,276,520 bytes, SHA-256 `7522cae2495e7888653e7d62fa308352bad7333adfb3225af27cbf530dee69bc`
+- Completion runtime: GPU `auto`; no emulator running
+
+Decision: **do not retain the multi-site mechanism or the `0xb49827:256` rule. Keep the accepted single-site profile.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1716,6 +1819,7 @@ Decision: **keep PR #52's validated launcher control, but keep counters on and r
 - [PR #49](https://github.com/deucebucket/shadPS4/pull/49) merged the 256 KiB exact-site selector at `26f257707b5c145207e05cba52e1cdf0fe827d34`; issue #48 closed completed after two foreground pairs improved stationary-scene median FPS by 8.781% on average.
 - [Issue #50](https://github.com/deucebucket/shadPS4/issues/50) closed completed after the normal Steam shortcut was corrected to AppID `4064678006` and its stable wrapper reached foreground gameplay under launch ID `17457659104574046208`; host-only, with no source PR.
 - [Issue #51](https://github.com/deucebucket/shadPS4/issues/51) closed not planned after a valid counters-on/off pair measured identical 8.594 median FPS; [PR #52](https://github.com/deucebucket/shadPS4/pull/52) kept and merged the independently useful validated launcher-profile fix at `b962c584cd54b3292e1059f8a4e4daac02c67661`.
+- [Issue #53](https://github.com/deucebucket/shadPS4/issues/53) closed not planned and [draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) closed unmerged after the second-site 256 KiB candidate passed correctness but changed median FPS by only +0.027681% across the C‑A‑A‑C average.
 
 ## Current work map
 
@@ -1761,6 +1865,8 @@ Decision: **keep PR #52's validated launcher control, but keep counters on and r
 | [Main Steam shortcut #50](https://github.com/deucebucket/shadPS4/issues/50) | Closed; completed | Correct AppID and stable wrapper verified from the normal library entry in foreground gameplay |
 | [Counters-off performance #51](https://github.com/deucebucket/shadPS4/issues/51) | Closed; not planned | No speedup in the valid pair; counters restored on |
 | [Readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52) | Merged | Environment/file/default resolution fixed and verified in true-off foreground smoke |
+| [Second-site window issue #53](https://github.com/deucebucket/shadPS4/issues/53) | Closed; not planned | Correctness passed; C‑A‑A‑C performance stayed flat |
+| [Multi-site draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) | Closed; unmerged | Second rule rejected and topic pruned; safe single-site profile restored |
 
 ### RR — Really Readable rundown
 
@@ -1777,10 +1883,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the main shortcut identity and runtime-profile resolution are fixed; disabling precise-readback counters produced no valid-pair performance win, so counters are restored on.
-- **What it means:** host launch/configuration integration is complete, while emulator performance remains approximately 9–10 FPS in the measured scene and is still not playable.
-- **Why:** correct configuration reporting prevents false A/B labels. The counters only observe GPU timeline waits; turning observation off does not remove those waits.
-- **What the next test proves — Unknown:** broader moving gameplay must establish whether the selected 256 KiB site window remains correct and useful outside the stationary tutorial view.
+- **What happened — Proven:** the main shortcut/profile routing is fixed, but neither counters off nor a second caller-specific 256 KiB rule produced a promotion-worthy performance result.
+- **What it means:** counters stay on and only the accepted `0x809b1dfe:256` rule remains selected. Performance is still approximately 9–10 FPS in the measured scene and is not playable.
+- **Why:** correct mechanics and lower request rate do not equal a speedup. The second-site candidate left frame pacing flat while its sampled finish time increased.
+- **What the next test proves — Unknown:** broader moving gameplay must validate the accepted site and provide a better causal target before another readback mechanism is implemented.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -1789,6 +1895,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 5. Validate the selected profile with moving-camera, traversal, combat, and longer-session coverage. Require correct rendering/process completion and matched pacing evidence; the stationary result alone is not a whole-game speedup.
 6. Preserve the main shortcut name, executable, and start directory. If the name or executable changes, recompute the AppID and verify Gamescope/Steam ownership again before interpreting the launch.
 7. Keep `readback-stats.txt=1` for development evidence. The validated off switch remains available for controlled diagnostics, but the current A/B rejects it as a performance profile.
+8. Do not restore `0xb49827:256` or the closed multi-site draft. Any successor must isolate a stronger causal target and show repeatable matched foreground improvement.
 
 ## How to reproduce benchmarks
 
