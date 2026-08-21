@@ -1,0 +1,9 @@
+requested=high
+source=/home/deck/Games/shadPS4-second-son/gpu-performance-level.txt
+steam_deck=1
+initial=auto
+active=high
+result=enabled
+restore_requested=auto
+restore_observed=auto
+restore_verified=1
