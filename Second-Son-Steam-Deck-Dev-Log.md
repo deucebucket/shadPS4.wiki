@@ -189,6 +189,52 @@ The figures summarize the final 20 logged readback intervals for each matched ru
 
 ![512 KiB readback-window control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-pressure-512.png)
 
+## Rejected deferred readback completion — issue #27 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** an opt-in local prototype moved backing-memory and memory-tracker completion from `shadPS4:GpuComm` to the priority thread after waiting for the Vulkan timeline tick. It reached the cannery, but the scene was almost black, then `PageManager::Protect` asserted on `shadPS4:GpuComm` and the process exited with status 133.
+- **What it means:** the experiment failed the correctness gate before performance could be judged. The higher instantaneous overlay number and the post-crash 59.99 FPS median are **invalid** because the frame was wrong and the process asserted.
+- **Why — Inference:** waiting for the Vulkan tick alone was insufficient. Moving the backing-memory/tracker completion appears to have raced a page-protection state change against later GPU-command-thread work. This is the best current explanation, not yet a fully instrumented proof.
+- **What the next test proves — Unknown:** any successor must preserve the original synchronization order or instrument and prove full tracker/protection ownership before another handoff is attempted.
+
+![Almost-black deferred-completion failure](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-deferred-readback-foreground.png)
+
+### What this result rules out
+
+- **Ruled out:** treating the Vulkan timeline wait as the only ordering requirement for this handoff.
+- **Ruled out:** treating a higher overlay number or post-crash MangoHud summary as a speedup when rendering or process correctness has failed.
+- **Not ruled out:** a different overlap design that keeps tracker and page-protection transitions correctly ordered and proves ownership with instrumentation.
+
+### Exact evidence and reproduction conditions
+
+- Tracking: [issue #27](https://github.com/deucebucket/shadPS4/issues/27), closed as not planned after foreground rejection
+- Full result: [issue #27 comment](https://github.com/deucebucket/shadPS4/issues/27#issuecomment-5372158023)
+- Readback tracker cross-link: [issue #11 comment](https://github.com/deucebucket/shadPS4/issues/11#issuecomment-5372158376)
+- Local-only source commit: `1bf78e0152c445b7b2af7c122724f2e6b70f4b05`; never pushed; no PR opened
+- Binary: 374,265,976 bytes
+- Binary SHA-256: `43e70255a04352af2d9c04f29eafdf1dfd591d8ec7df8903dd9055ed5f2618b6`
+- Exact run: `/home/deck/Games/shadPS4-second-son/runs/20260821-104849-fork`
+- Screenshot source: `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-deferred-readback-foreground.png`
+- Published screenshot: [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-deferred-readback-foreground.png), 541,678 bytes
+- Screenshot SHA-256: `9307f43e9662b2a891c2da2875d59ca2cddff2c7ab4f29956464b7e55d99209b`
+- Visible result: almost-black cannery rendering
+- Failure thread: `shadPS4:GpuComm`
+- Assertion: `PageManager::Protect`: `Attempted to protect region as write-only which is not a valid permission`
+- Exit status: 133
+- Performance verdict: no valid FPS comparison; the overlay spike and post-crash 59.99 median are invalid
+
+### Restored safe state
+
+- `/home/deck/Games/shadPS4-second-son/readback-completion.txt`: `sync`
+- `/home/deck/Games/shadPS4-second-son/readback-stats.txt`: `1`
+- `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
+- Diagnostic worktree: detached at merged `deck-second-son` commit `1fe67033b27281e9b82d847d1e67fdc33fb22a36`
+- Restored safe binary SHA-256: `964dc13da1a4fa9610c544aee009bd390c5c2e7dabf104e3ecf3f0692ed860c0`
+- Emulator process: not running
+
+Decision: **rejected on correctness, never pushed, and never opened as a PR**. Issue #27 is closed as not planned. A future design must keep synchronization ordering intact or directly prove every tracker/protection ownership transition.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -271,6 +317,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - [PR #23](https://github.com/deucebucket/shadPS4/pull/23) merged the reviewed source into `deck-second-son` while preserving multi-buffer Precise-readback behavior; issue #22 closed.
 - [PR #24](https://github.com/deucebucket/shadPS4/pull/24) merged readback instrumentation, passed its parser/build gates, and reached correct foreground gameplay; issue #21 closed.
 - Readback-window A/B kept 512 KiB after 4, 64, and 256 KiB produced no median-FPS win.
+- [Issue #27](https://github.com/deucebucket/shadPS4/issues/27) closed as not planned after a local-only deferred-completion prototype produced almost-black rendering and a page-protection assertion. No commit was pushed and no PR was opened.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -290,6 +337,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [Runtime-sync PR #23](https://github.com/deucebucket/shadPS4/pull/23) | Merged | Six-file sync preserved Precise-readback behavior |
 | [Readback issue #21](https://github.com/deucebucket/shadPS4/issues/21) | Closed | Measurement implementation complete |
 | [Readback PR #24](https://github.com/deucebucket/shadPS4/pull/24) | Merged | Counters and selectable 512 KiB control in `deck-second-son` |
+| [Deferred completion #27](https://github.com/deucebucket/shadPS4/issues/27) | Closed; not planned | Local-only prototype rejected on rendering/assertion correctness |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -308,16 +356,16 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** readback counters are merged, smaller windows showed no FPS win, and every simple sleeping-lock variant regressed the spin control.
+- **What happened — Proven:** readback counters are merged, smaller windows showed no FPS win, deferred completion failed rendering and asserted, and every simple sleeping-lock variant regressed the spin control.
 - **What it means:** the current controls remain the safest measured choice. The next change needs finer evidence rather than another window-size or generic mutex guess.
 - **Why:** a **scheduler completion** forces the emulator to wait for queued GPU work, while a contended lock controls when host threads can continue. Both can create idle time, but the existing A/B results do not yet identify a safe shortcut.
-- **What the next test proves — Unknown:** per-bucket contention and ownership timing will distinguish a truly hot shared bucket from broad lock overhead and operating-system wake latency.
+- **What the next test proves — Unknown:** tracker/protection ownership instrumentation must establish a safe readback handoff boundary; separately, per-bucket contention timing will distinguish a truly hot shared bucket from broad lock overhead and operating-system wake latency.
 
-1. Keep `512` KiB and `spin` selected; do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
-2. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
-3. Capture the same controllable cannery checkpoint with the spin control and any successor, retaining foreground screenshots plus matched MangoHud and task-clock/cycle windows.
-4. Require the successor to equal or beat 7.50 median FPS while preserving visuals, 48 kHz stereo, controller behavior, and stability.
-5. Record lower CPU/power as a separate benefit; never promote it as speed when FPS or frame time regresses.
+1. Keep synchronous completion, readback statistics enabled, `512` KiB, and `spin` selected; do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
+2. Before another deferred-completion prototype, instrument and prove the complete backing-memory, tracker, and page-protection ownership/order exposed by [issue #27](https://github.com/deucebucket/shadPS4/issues/27).
+3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
+4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and task-clock/cycle windows.
+5. Require correct rendering and process completion before interpreting performance; never promote invalid FPS, lower CPU, or lower power as speed when correctness or frame time regresses.
 
 ## How to reproduce benchmarks
 

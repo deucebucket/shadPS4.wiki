@@ -19,7 +19,7 @@ The screenshot above proves visible, controllable cannery gameplay with the expe
 - **What happened — Proven:** [PR #23](https://github.com/deucebucket/shadPS4/pull/23) merged the current fork GPU source into the Deck runtime, and [PR #24](https://github.com/deucebucket/shadPS4/pull/24) merged precise-readback measurement. A foreground descendant run reached correct controllable gameplay.
 - **What it means:** the emulator can now measure a major correctness cost while running the real scene. The current speed remains far below the playable target.
 - **Why:** a **precise GPU readback** makes host graphics data safely visible to the emulated PS4 CPU. One measured 128-request interval downloaded 14,513,536 bytes for only 1,024 guest-requested bytes—a 14,173.4× amplification—and spent 32.3% of wall time finishing that work.
-- **What the next test proves — Unknown:** [issue #25](https://github.com/deucebucket/shadPS4/issues/25) will measure sleep-queue bucket contention, hold time, wait time, and owner preemption. Lower CPU use alone is not success; the result must preserve or improve foreground FPS.
+- **What the next test proves — Unknown:** [issue #25](https://github.com/deucebucket/shadPS4/issues/25) will measure sleep-queue bucket contention, hold time, wait time, and owner preemption. Any later readback-overlap design must first prove full memory-tracker and page-protection ownership. Lower CPU use or an overlay spike alone is not success.
 
 ## Current merged runtime and safe selection
 
@@ -30,13 +30,14 @@ The screenshot above proves visible, controllable cannery gameplay with the expe
 - **Why:** measurement separates time spent finishing GPU readbacks from guesses based only on total CPU/GPU use. The 512 KiB readback window remains the control because 4, 64, and 256 KiB did not improve median FPS.
 - **What the next test proves — Unknown:** [draft PR #26](https://github.com/deucebucket/shadPS4/pull/26) is only an A/B harness for sleep-queue locks. It is unmerged and must not be promoted unless a successor equals or beats the spin control without regressions.
 
-Safe selected state: readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). No emulator is running. Upstream remains fetch-only and untouched.
+Safe selected state: readback completion `sync`; readback statistics enabled (`1`); readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). No emulator is running. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
 - [Second Son Steam Deck Dev Log](Second-Son-Steam-Deck-Dev-Log) — chronological results, screenshots, benchmarks, rejected experiments, and next steps
 - [Milestone issue #4](https://github.com/deucebucket/shadPS4/issues/4) — overall Deck acceptance criteria
 - [Readback optimization issue #11](https://github.com/deucebucket/shadPS4/issues/11) — current performance bottleneck
+- [Rejected deferred-completion issue #27](https://github.com/deucebucket/shadPS4/issues/27) — closed correctness failure with foreground proof
 - [Sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — current measurement gate
 - [Draft sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — experimental harness, intentionally unmerged
 
@@ -49,15 +50,17 @@ Safe selected state: readback window `512` KiB; sleep-queue lock `spin`; spin li
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
 | Memory safety | Buffer-cache LRU collection restored | [PR #6](https://github.com/deucebucket/shadPS4/pull/6) |
 | Readback evidence | Instrumentation merged; smaller windows rejected | [PR #24](https://github.com/deucebucket/shadPS4/pull/24) |
+| Deferred completion | Rejected: almost-black rendering, protection assertion, exit 133 | [Issue #27 result](https://github.com/deucebucket/shadPS4/issues/27#issuecomment-5372158023) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Active experiment | Sleep-queue A/B harness is draft and unmerged | [Issue #25](https://github.com/deucebucket/shadPS4/issues/25) / [PR #26](https://github.com/deucebucket/shadPS4/pull/26) |
 
 ## Next gates
 
-1. Keep the selected controls at 512 KiB readbacks and the original spin lock.
-2. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
-3. Re-test any successor against the same foreground spin-control checkpoint; do not treat lower CPU use as a speed win.
-4. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) draft and unmerged unless a measured successor clears the gameplay, rendering, audio, control, and stability gates.
+1. Keep synchronous readback completion, statistics enabled, the 512 KiB window, and the original spin lock selected.
+2. Before moving readback work between threads again, instrument and prove the full tracker/protection ownership and synchronization order exposed by [issue #27](https://github.com/deucebucket/shadPS4/issues/27).
+3. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
+4. Re-test any successor against its matched foreground control; do not treat lower CPU use or an invalid high-FPS overlay as a speed win.
+5. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) draft and unmerged unless a measured successor clears the gameplay, rendering, audio, control, and stability gates.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
