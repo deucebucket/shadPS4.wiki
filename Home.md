@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on this fork. It is still not playable.** Merged PR #43 now identifies the guest instruction and 4 KiB page behind each sampled precise readback. An exact-merge foreground run rendered Delsin and the lit cannery correctly at **9.98 median FPS / 100.17 ms median frame time** over 699 samples. Its 24.72 mean includes startup/menu time and is not a steady-state gain. This remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
+**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on this fork. It is still not playable.** Merged PR #45 now captures bounded x86-64 register context for the hottest precise-readback site. The exact `ca779318` diagnostic binary rendered Delsin and the lit cannery correctly at **10.00 median FPS / 100.02 ms median frame time** over 838 samples. Its 23.43 mean includes startup/menu time and is not a steady-state gain. This remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
 
-![Exact-merge foreground Fish Cannery gameplay with Delsin rendered](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-sites-merged-foreground.jpg)
+![Foreground operand-context diagnostic with Delsin rendered](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-foreground.jpg)
 
-The exact merged binary reached the visible Fish Cannery checkpoint with Delsin, geometry, lighting, and UI rendered correctly. The screenshot above is 118,912 bytes with SHA-256 `4c37ebf852e653c7d3e15c142fe8b5f665ee812059b0f78f377dfc13a5cc045e`. It proves foreground correctness and reachability—not an FPS improvement.
+The exact tested binary reached the visible Fish Cannery checkpoint with Delsin, geometry, lighting, and UI rendered correctly. The screenshot above is 120,284 bytes with SHA-256 `d7872050839c8836e16bb17ac65b81326941d4a9751d7bbb6d0c9493e3d6b88d`. It proves foreground correctness and reachability—not an FPS improvement.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** [PR #43](https://github.com/deucebucket/shadPS4/pull/43) merged a bounded fault-site diagnostic. The longer foreground run repeatedly found `libc.prx+0x45dfe`, `eboot.bin+0x349827`, and `eboot.bin+0x350ca4`; the exact-merge run reproduced the same dominant sites.
-- **What it means:** the readback problem now has repeatable instruction-level targets instead of only page and timing totals. The diagnostic does not skip, relax, or accelerate any readback.
-- **Why:** a **fault PC** is the guest program-counter address of the instruction that touched protected memory. Pairing that instruction with its 4 KiB page distinguishes a stable caller from unrelated accesses to changing data. Offline disassembly proves the exact instructions; calling the libc routine “memmove-like” remains an **inference** without a symbol.
-- **What the next test proves — Unknown:** each site needs a separate bounded investigation proving why its readback is required and whether work can be reduced without breaking rendering, guest memory, protection, or tracker ordering.
+- **What happened — Proven:** [PR #45](https://github.com/deucebucket/shadPS4/pull/45) merged bounded operand-context capture. At the dominant libc `rep movsq` site, `RDX` ranged from `0xb0` to `0x630` (176–1,584 bytes), `RCX` from `0x16` to `0xc6` (22–198 remaining qwords), and the destination stayed inside page `0x2edaf8000` while sources changed.
+- **What it means:** the next experiment can test a site-specific window sized around the observed copy range instead of shrinking every readback globally. No readback was resized or bypassed by this PR.
+- **Why:** **register context** is the CPU register snapshot at the fault. Register meaning must come from disassembly: `rep movsq` uses `RCX`, `RSI`, and `RDI`, while the eboot `vmovaps %xmm4,(%rcx)` site uses `RCX` as its actual 16-byte destination and its `RDX=0x1e00000` value is unrelated.
+- **What the next test proves — Unknown:** a separate opt-in, libc-site-only window A/B must reduce completion cost, preserve full copy coverage and tracker/protection ordering, and improve matched foreground performance before any behavior changes.
 
 ## Current merged runtime and safe selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** [PR #43](https://github.com/deucebucket/shadPS4/pull/43) merged source commit `c6b1715fca6041d259ed8852ffb5d1b0cdadaed4` and result commit `19ec7a9e714c1788c1bf1fc6ad45db96b8c54ce3` at [`35f779e757f787cfeb076b8ea77957f0b4d4f40d`](https://github.com/deucebucket/shadPS4/commit/35f779e757f787cfeb076b8ea77957f0b4d4f40d). Issue #42 is closed completed.
-- **What it means:** `deck-second-son` now contains behavior-neutral, opt-in fault-site accounting and a legacy-compatible summary parser. Statistics-off and readback semantics remain unchanged.
-- **Why:** the signal handler only captures the instruction pointer; bounded accounting and logging happen later on `shadPS4:GpuComm`, avoiding new logging or allocation inside the signal handler.
-- **What the next test proves — Unknown:** a caller-specific experiment must preserve the current safe behavior and show a real foreground benefit before any identified readback is changed.
+- **What happened — Proven:** [PR #45](https://github.com/deucebucket/shadPS4/pull/45) merged source commit `ca779318dd78d80202a01a9bbef7d9fffeecaa5e` and result commit `106e3890510bacf5f18a700b8dc86fc61d9d8279` at [`d200dd494e20a1bf222112f6f42a2ba4cb95574b`](https://github.com/deucebucket/shadPS4/commit/d200dd494e20a1bf222112f6f42a2ba4cb95574b). Issue #44 is closed completed.
+- **What it means:** `deck-second-son` now contains behavior-neutral, opt-in fault-register accounting and a legacy-compatible parser. Readback semantics and statistics-off behavior remain unchanged.
+- **Why:** the signal handler reads registers only from the supplied host fault-context structure. It does not dereference guest memory or allocate, format, or log; bounded accounting and output happen later on `shadPS4:GpuComm`.
+- **What the next test proves — Unknown:** a site-specific window candidate must use instruction-correct operands and beat a matched 512 KiB foreground control before it can change behavior.
 
-Current safe selection: `deck-second-son` is clean and synchronized at merge `35f779e757f787cfeb076b8ea77957f0b4d4f40d`; exact selected binary 374,288,648 bytes, SHA-256 `fc9aa914eed986a1331b96e627723d67ed0a3fb4b270c6982527e78afec45414`, embedded identity `v.0.18.0-71-g35f779e7`; worker CPUs `0,1,6,7`; CPU governor `powersave`; sleep-queue statistics `0`; lock `spin`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback window `512` KiB; live GPU property restored to `auto`; no emulator running. Upstream remains fetch-only and untouched.
+PR #45 completion record: `deck-second-son` merged at `d200dd494e20a1bf222112f6f42a2ba4cb95574b`. The exact foreground-tested `ca779318` binary is 374,302,576 bytes with SHA-256 `cdd80dcc43d9f12c3020b24d63d326af20607838099bce448f7a21f43b5dbec5`. No separate exact-merge foreground or binary-identity claim is made here. Worktree/build state may move as the next bounded experiment begins; the safe behavior remains 512 KiB synchronous readback, batch limit `1`, worker CPUs `0,1,6,7`, sleep-queue statistics off, and no semantic change from the diagnostic. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -54,13 +54,14 @@ Current safe selection: `deck-second-son` is clean and synchronized at merge `35
 - [Completed worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [merged PR #40](https://github.com/deucebucket/shadPS4/pull/40) — CPU-3 candidate rejected; safe default retained
 - [Rejected 256 KiB readback issue #41](https://github.com/deucebucket/shadPS4/issues/41) — fewer copied bytes, more requests, slower foreground gameplay; closed not planned
 - [Completed fault-site issue #42](https://github.com/deucebucket/shadPS4/issues/42) / [merged diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43) — repeatable instruction-level readback targets with exact-merge foreground proof
+- [Completed operand-context issue #44](https://github.com/deucebucket/shadPS4/issues/44) / [merged diagnostic PR #45](https://github.com/deucebucket/shadPS4/pull/45) — copy bounds and instruction-aware register meaning with foreground proof
 
 ## Snapshot
 
 | Area | State | Evidence |
 |---|---|---|
-| Rendering | Correct controllable cannery gameplay is visible in both worker-mask runs | [Control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg) / [CPU-3 candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-cpu3-foreground.jpg) |
-| Performance | **8–10 FPS class; still not playable** | Worker-mask control 9.91 FPS; rejected candidate 8.57 FPS |
+| Rendering | Correct lit cannery gameplay with Delsin is visible in the exact `ca779318` operand-context run | [Foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-foreground.jpg) |
+| Performance | **8–10 FPS class; still not playable** | Latest diagnostic: 10.00 median FPS / 100.02 ms; no FPS gain claimed |
 | GPU session policy | Merged: verified `high` during the dedicated run, exact initial value restored afterward | [Issue #35 final proof](https://github.com/deucebucket/shadPS4/issues/35#issuecomment-5373347883) |
 | CPU governor | Keep `powersave`; `performance` changed median FPS by only +0.10% | [Issue #37 result](https://github.com/deucebucket/shadPS4/issues/37#issuecomment-5373429526) |
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
@@ -76,6 +77,7 @@ Current safe selection: `deck-second-son` is clean and synchronized at merge `35
 | Worker placement | CPU-3 candidate rejected: off-CPU rate −64.8%, but median FPS −13.5% | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40 review](https://github.com/deucebucket/shadPS4/pull/40#issuecomment-5374344030) |
 | 256 KiB readback window | Rejected: bytes −52.0%, request rate +45.6%, median FPS −13.2% | [Issue #41 result](https://github.com/deucebucket/shadPS4/issues/41#issuecomment-5374452625) |
 | Fault-site diagnosis | Merged: two dominant write sites and one repeated read site; no readback behavior change | [PR #43 review](https://github.com/deucebucket/shadPS4/pull/43#issuecomment-5374656143) |
+| Operand context | Merged: libc copy bounded to 176–1,584 bytes; eboot `vmovaps` proves register meaning is instruction-specific | [PR #45 review](https://github.com/deucebucket/shadPS4/pull/45#issuecomment-5374804498) |
 
 ## Next gates
 
@@ -83,13 +85,13 @@ Current safe selection: `deck-second-son` is clean and synchronized at merge `35
 2. Before another batch design, instrument whether two overlapping requests retain separate dirty downloads after preparation; simple queue-level batch2 is rejected.
 3. Keep worker mask `0,1,6,7`. Do not select the rejected CPU-3 mask; any successor must reduce waiting **and** match or improve the foreground control.
 4. Keep the readback window at 512 KiB. Do not continue downward to 128/64 KiB without a new mechanism; 256 KiB regressed and the earlier 4 KiB test caused a request storm.
-5. Open a separate bounded investigation for each dominant fault site. Do not bypass or relax a caller until its memory role and tracker/protection ordering are proved and a matched foreground A/B shows a real win.
+5. Run a separate opt-in, site-specific window A/B for the dominant libc copy using the proven operand bounds. Keep the global 512 KiB control and do not apply libc register meaning to the eboot `vmovaps` site.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the fork now has merged fault-PC/page, readback, and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for the 256 KiB window, sleeping locks, the CPU performance governor, and the CPU-3 worker mask.
-- **What it means:** progress is judged by repeatable foreground gameplay, and the next readback work can focus on exact callers rather than guessing from aggregate timing alone.
-- **Why:** a hot caller is a target for understanding, not automatically a safe bypass. Screenshots, FPS, frame time, instruction behavior, and memory/tracker correctness must be read together.
-- **What the next test proves — Unknown:** a caller-specific change must reduce required completions and improve the same cannery checkpoint without breaking lighting, geometry, audio, controls, guest memory, or stability.
+- **What happened — Proven:** the fork now has merged fault-PC/page and register-context diagnostics, readback and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for broad smaller windows and rejected scheduling/lock changes.
+- **What it means:** the next readback work can focus on one exact instruction and its real operand bounds rather than guessing from aggregate timing or unrelated register values.
+- **Why:** a hot caller and a small observed copy are targets for a bounded test, not automatic proof that a smaller window is safe. Screenshots, FPS, frame time, instruction semantics, and memory/tracker correctness must be read together.
+- **What the next test proves — Unknown:** a libc-site-only candidate must reduce required completion work and improve the same cannery checkpoint without clipping copies or breaking lighting, geometry, audio, controls, guest memory, or stability.

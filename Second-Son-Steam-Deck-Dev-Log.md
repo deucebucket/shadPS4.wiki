@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The result is still **not playable**. Merged PR #43 now records the guest instruction and 4 KiB page associated with each sampled precise readback. The exact merged binary reached correct lit cannery gameplay with Delsin visible at 9.98 median FPS / 100.17 ms median frame time over 699 samples. Its 24.72 mean includes startup/menu time and is not a steady-state gain.
+The result is still **not playable**. Merged PR #45 now adds bounded x86-64 register context to the fault-PC/page diagnostic. The exact `ca779318` binary reached correct lit cannery gameplay with Delsin visible at 10.00 median FPS / 100.02 ms median frame time over 838 samples. Its 23.43 mean includes startup/menu time and is not a steady-state gain.
 
-The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. The fault-site diagnostic leaves readback synchronization, protection, tracking, and statistics-off behavior unchanged. A longer 156-second run and a separate exact-merge run both identified the same dominant callers, giving the readback work a narrow target without claiming a performance improvement.
+The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. The operand-context diagnostic leaves readback synchronization, protection, tracking, and statistics-off behavior unchanged. It bounds the dominant libc copy and proves that register interpretation must follow each instruction, giving a precise next A/B target without claiming a performance improvement.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the longer run found `libc.prx+0x45dfe` writing its dominant page 272 times, `eboot.bin+0x349827` writing its page 136 times, and `eboot.bin+0x350ca4` repeatedly reading changing pages. The exact-merge run reproduced the two dominant write sites at 294 and 146 writes.
-- **What it means:** correct foreground rendering still works, and the readback bottleneck now has repeatable instruction-level targets. No caller has been bypassed and gameplay remains far below the target.
-- **Why:** an **emulator** recreates PS4 hardware behavior in software. A **fault PC** is the guest instruction address that touched protected memory; pairing it with a 4 KiB page distinguishes recurring code from changing data. The signal handler captures only that pointer, while bounded accounting/logging happens later on `shadPS4:GpuComm`.
-- **What the next test proves — Unknown:** each caller must be understood in a separate bounded experiment before any synchronization is reduced. Exact disassembly identifies the instructions, but the libc routine name remains an inference without symbol proof.
+- **What happened — Proven:** the dominant libc `rep movsq` site produced 292 sampled writes with `RDX=0xb0–0x630`, `RCX=0x16–0xc6`, a destination within page `0x2edaf8000`, and changing sources. At the eboot `vmovaps %xmm4,(%rcx)` site, `RCX=0x24bf86000` was the actual destination while `RDX=0x1e00000` was unrelated.
+- **What it means:** correct foreground rendering and 48 kHz stereo still work, and the libc copy now has bounded operand evidence for a separate site-specific window test. No readback has been resized or bypassed.
+- **Why:** an **emulator** recreates PS4 hardware behavior in software. **Register context** records CPU registers at the fault, but disassembly defines their meaning. For `rep movsq`, `RCX` is the remaining qword count and `RDI`/`RSI` are destination/source; another instruction can use the same registers differently.
+- **What the next test proves — Unknown:** a libc-only window candidate must cover every observed copy, preserve tracker/protection ordering, and improve a matched foreground control. The eboot site needs its own instruction-specific design.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1150,6 +1150,113 @@ The uncompressed longer-run console is 165,225 bytes with SHA-256 `34e7d51350f62
 
 Decision: **merge the behavior-neutral diagnostic and investigate each caller separately.** No FPS gain is claimed, and no identified call site is approved for bypass or relaxed synchronization.
 
+## Fault operand context captured — issue #44 / merged PR #45 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the diagnostic now captures the supplied x86-64 fault context—`RIP`, `RAX`, `RCX`, `RDX`, `RSI`, `RDI`, `RBP`, and `RSP`—and carries it through the existing readback path. In foreground gameplay, the dominant libc copy stayed between 176 and 1,584 bytes, while the eboot `vmovaps` result demonstrated that an unrelated register must not be mistaken for transfer size.
+- **What it means:** a separate experiment can test a smaller window only for the dominant libc copy site, sized from observed operands. The global 512 KiB path and every readback remain unchanged in this PR.
+- **Why:** the signal handler reads only the host-provided fault-context structure. It does not dereference guest memory and performs no allocation, formatting, or logging. Bounded aggregation and output occur later on `shadPS4:GpuComm`. The parser remains compatible with logs that do not contain context.
+- **What the next test proves — Unknown:** an opt-in libc-site window A/B must reduce finish work or amplification, preserve the complete copy range and all tracker/protection semantics, and improve matched foreground FPS before it can be considered.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | Operand context can be captured without changing readback behavior and while preserving correct foreground gameplay/audio. | Exact `ca779318` run, exit 0, screenshot, log, 4/4 tests |
+| **Proven** | The dominant libc site showed `RDX=176–1,584` bytes and `RCX=22–198` remaining qwords; its destination stayed in one page while sources changed. | Tail-eight context summary and exact log |
+| **Proven** | At `vmovaps %xmm4,(%rcx)`, `RCX` is the 16-byte destination and `RDX` is not an operand. | Exact disassembly plus captured register values |
+| **Inference** | A smaller site-specific window may reduce excess download work for the libc copy. | Observed copy bounds are much smaller than 512 KiB; no A/B exists yet |
+| **Unknown** | The smallest safe site-specific window and its real foreground impact. | Requires a separate opt-in matched test |
+
+### How context capture works
+
+An x86-64 fault supplies a host context structure containing the stopped CPU registers. The handler copies those register values into a small fixed record and follows the existing readback path. It does **not** read through guest pointers such as `RSI` or `RDI`; those numeric addresses are only recorded. On `shadPS4:GpuComm`, the opt-in bounded table keeps the last register set and minimum/maximum `RCX` and `RDX` values for the hottest site.
+
+Older readback logs remain valid: if `top_context=[...]` is absent, the parser returns no context instead of failing. When statistics are disabled, no context aggregation is performed. Synchronization, page protection, tracker transitions, readback window, and downloaded data are unchanged.
+
+### Foreground run
+
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-150756-fork`
+- Source: `ca779318dd78d80202a01a9bbef7d9fffeecaa5e`
+- Duration: 86 seconds
+- Exit status: 0; no fatal, assertion, device-loss, or segmentation marker
+- Visual result: correct lit Fish Cannery with Delsin rendered in foreground Gamescope
+- Audio: 48 kHz stereo path opened
+- MangoHud samples: 838
+- FPS: mean 23.43, median **10.00**, 1% low **7.49**
+- Median frame time: **100.02 ms**
+- Important limitation: mean FPS includes startup/menu time and is not a steady-state result or FPS-gain claim
+- Exact binary: 374,302,576 bytes, SHA-256 `cdd80dcc43d9f12c3020b24d63d326af20607838099bce448f7a21f43b5dbec5`
+
+![Foreground operand-context diagnostic with Delsin visible](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-foreground.jpg)
+
+The screenshot is 120,284 bytes with SHA-256 `d7872050839c8836e16bb17ac65b81326941d4a9751d7bbb6d0c9493e3d6b88d`. It proves foreground correctness and reachability, not a speedup.
+
+#### Final eight readback intervals
+
+| Metric | Exact result |
+|---|---:|
+| Requests | 1,024 |
+| Writes / reads | 584 / 440 |
+| Downloaded bytes | 168,263,104 |
+| Amplification | 20,539.930× |
+| Finish total | 3,651.618 ms |
+| Finish share | 22.450% |
+
+### What the registers actually mean
+
+#### Dominant libc `rep movsq`
+
+- Site/page: `0x809b1dfe @ 0x2edaf8000`, mapped to `libc.prx+0x45dfe`
+- Tail count: 292 sampled writes
+- `RDX`: `0xb0–0x630`, or **176–1,584 bytes**
+- `RCX`: `0x16–0xc6`, or **22–198 remaining qwords**
+- Destination: `RDI` remained within page `0x2edaf8000`
+- Source: `RSI` moved among changing `0x201...` ranges
+
+**Proven:** those are the captured register ranges and the exact `rep movsq` instruction. **Inference:** within the symbol-unproven memmove-like routine, `RDX` represents the original byte count while `RCX` is the remaining repeated qword count at the sampled fault. The site-specific test must account for both the complete original range and the in-progress position.
+
+#### Eboot `vmovaps`
+
+- Site/page: `0xb49827 @ 0x24bf86000`, mapped to `eboot.bin+0x349827`
+- Exact instruction: `vmovaps %xmm4,(%rcx)`
+- Actual destination: `RCX=0x24bf86000`
+- Transfer performed by this instruction: 16 bytes
+- Captured `RDX=0x1e00000`: unrelated to this instruction
+
+This is the instruction-aware lesson: a register is not a “size” merely because it represented a size in another routine. The decoded operands decide which captured registers matter.
+
+### Published exact evidence
+
+| Artifact | File | Size | SHA-256 |
+|---|---|---:|---|
+| Foreground screenshot | [JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-foreground.jpg) | 120,284 bytes | `d7872050839c8836e16bb17ac65b81326941d4a9751d7bbb6d0c9493e3d6b88d` |
+| Performance summary | [performance-summary.txt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-performance-summary.txt) | 1,065 bytes | `b19c838cb6cfeb7732ffcb8a1d67ce8964e78d9ec698bccc2a58d1bf5d13a720` |
+| Context-aware tail-eight summary | [readback-summary.txt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-readback-summary.txt) | 843 bytes | `a04591bce71c983c9f37f17757d60cb68a746e68f37242a84b77cfd67e11814b` |
+| Compressed console | [console.log.gz](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-fault-context-console.log.gz) | 15,477 bytes | `91e4cfb72ef691221b72cd3a47b64ea209c3ecb3bf35feb409f2e6aacb07b867` |
+
+The uncompressed console is 128,674 bytes with SHA-256 `4d95e7fb5cd17f98e36ee3204592f7a190a5d716a9380d9a9aa79f7b432e71b6`; the published compressed copy preserves its content.
+
+### Source, review, and PR-completion record
+
+- Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4)
+- [Issue #44](https://github.com/deucebucket/shadPS4/issues/44): closed completed
+- [PR #45](https://github.com/deucebucket/shadPS4/pull/45): reviewed and merged
+- [Final review proof](https://github.com/deucebucket/shadPS4/pull/45#issuecomment-5374804498)
+- Source commit: `ca779318dd78d80202a01a9bbef7d9fffeecaa5e`
+- Results/changelog commit: `106e3890510bacf5f18a700b8dc86fc61d9d8279`
+- Merge commit: `d200dd494e20a1bf222112f6f42a2ba4cb95574b`
+- Final merged diff: 10 files, 269 insertions, 34 deletions
+- Validation: LLVM 20 / Freedesktop 25.08 build passed; four focused parser/sleep-queue tests passed; legacy logs remain compatible
+- Exact foreground-tested binary: 374,302,576 bytes, SHA-256 `cdd80dcc43d9f12c3020b24d63d326af20607838099bce448f7a21f43b5dbec5`
+- Exact-merge foreground binary: not separately tested or claimed in this entry
+- PR-completion branch/build snapshot may be superseded by the next bounded diagnostic; no current worktree claim is made here
+- Readback semantics: unchanged; this PR does not bypass or resize any readback
+- Upstream: fetch-only and untouched
+
+Decision: **merge the behavior-neutral context diagnostic and move to a separate libc-site-specific window A/B.** No FPS gain is claimed.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1189,6 +1296,7 @@ Decision: **merge the behavior-neutral diagnostic and investigate each caller se
 - [PR #40](https://github.com/deucebucket/shadPS4/pull/40) merged the opt-in validated worker-mask selector and negative-result record at `5576edbb39f041dc8e79e8e3110601032e7214e8`; issue #39 closed completed after the CPU-3 candidate reduced worker off-CPU rate 64.8% but regressed median FPS 13.5%.
 - [Issue #41](https://github.com/deucebucket/shadPS4/issues/41) closed not planned after a source-free 256 KiB window A/B cut downloaded bytes 52.0% but increased request rate 45.6% and regressed median FPS 13.2%.
 - [PR #43](https://github.com/deucebucket/shadPS4/pull/43) merged behavior-neutral fault-PC/page diagnostics at `35f779e757f787cfeb076b8ea77957f0b4d4f40d`; issue #42 closed completed after longer-run and exact-merge foreground proof reproduced the same dominant callers.
+- [PR #45](https://github.com/deucebucket/shadPS4/pull/45) merged behavior-neutral x86-64 operand-context diagnostics at `d200dd494e20a1bf222112f6f42a2ba4cb95574b`; issue #44 closed completed after foreground proof bounded the dominant libc copy to 176–1,584 bytes.
 
 ## Current work map
 
@@ -1225,6 +1333,8 @@ Decision: **merge the behavior-neutral diagnostic and investigate each caller se
 | [256 KiB readback window #41](https://github.com/deucebucket/shadPS4/issues/41) | Closed; not planned | Less downloaded data, more requests, slower foreground gameplay; 512 KiB retained |
 | [Fault-site issue #42](https://github.com/deucebucket/shadPS4/issues/42) | Closed; completed | Stable libc and eboot instruction sites identified in foreground runs |
 | [Fault-site diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43) | Merged | Bounded PC/page accounting; statistics-off and readback semantics unchanged |
+| [Operand-context issue #44](https://github.com/deucebucket/shadPS4/issues/44) | Closed; completed | Libc copy bounds and instruction-aware eboot register interpretation proved |
+| [Operand-context diagnostic PR #45](https://github.com/deucebucket/shadPS4/pull/45) | Merged | Context-structure reads only in handler; bounded GpuComm accounting; no semantic change |
 
 ### RR — Really Readable rundown
 
@@ -1241,16 +1351,16 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks; rejected A/Bs preserve the safe CPU/window controls; and merged fault-PC/page diagnostics now identify repeatable readback callers without changing behavior.
-- **What it means:** aggregate waiting remains the performance problem, but the next work can investigate exact libc and eboot instructions rather than guessing from pages alone. The current 8–10 FPS class is still not playable.
-- **Why:** a **scheduler completion** waits for a GPU timeline point whenever a prepared readback needs a GPU-to-CPU download. The new fault PC says which guest instruction requested that coherence, but does not prove the request can be removed.
-- **What the next test proves — Unknown:** caller-specific work must explain the guest memory role, preserve tracker/protection ordering and the 512 KiB window, then show a matched foreground FPS benefit.
+- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks; rejected A/Bs preserve the safe controls; and merged operand context bounds the dominant libc copy without changing readback behavior.
+- **What it means:** aggregate waiting remains the performance problem, but the next test can be scoped to one exact instruction and its observed copy range. The current 8–10 FPS class is still not playable.
+- **Why:** a **scheduler completion** waits for a GPU timeline point whenever a prepared readback needs a GPU-to-CPU download. Register context shows the data movement around one caller, but instruction decoding—not a generic register label—determines which values matter.
+- **What the next test proves — Unknown:** a libc-site-only window must cover all observed copies, preserve tracker/protection ordering, and beat the matched 512 KiB foreground control.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
-2. Open separate bounded caller investigations for `libc.prx+0x45dfe`, `eboot.bin+0x349827`, and `eboot.bin+0x350ca4`; do not assume their readbacks are redundant.
+2. Run a separate opt-in window A/B only for `libc.prx+0x45dfe`, using the observed 176–1,584-byte original-copy range and in-progress `RCX` range; do not change the eboot sites.
 3. Keep the selected worker mask `0,1,6,7`. Do not promote CPU 3; any successor must lower waiting and match or improve foreground FPS without changing the selected spin lock.
 4. Keep the readback window at `512` KiB. Do not continue downward to 128/64 KiB without a different coherence mechanism; the 256 KiB direction is already negative and 4 KiB previously caused a request storm.
-5. Require correct rendering and process completion before interpreting performance; a hot fault site, fewer copied bytes, or improved diagnostic counters alone are not a speedup.
+5. Require correct rendering and process completion before interpreting performance; operand bounds, fewer copied bytes, or improved diagnostic counters alone are not a speedup.
 
 ## How to reproduce benchmarks
 

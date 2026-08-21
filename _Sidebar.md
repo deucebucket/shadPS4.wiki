@@ -14,6 +14,8 @@
 - [Rejected 256 KiB readback #41](https://github.com/deucebucket/shadPS4/issues/41)
 - [Fault-site result #42](https://github.com/deucebucket/shadPS4/issues/42)
 - [Merged fault-site diagnostic PR #43](https://github.com/deucebucket/shadPS4/pull/43)
+- [Operand-context result #44](https://github.com/deucebucket/shadPS4/issues/44)
+- [Merged operand-context PR #45](https://github.com/deucebucket/shadPS4/pull/45)
 
 ## Fork
 
