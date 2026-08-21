@@ -18,6 +18,8 @@
 - [Merged operand-context PR #45](https://github.com/deucebucket/shadPS4/pull/45)
 - [Rejected 64 KiB site window #46](https://github.com/deucebucket/shadPS4/issues/46)
 - [Closed unmerged site-window PR #47](https://github.com/deucebucket/shadPS4/pull/47)
+- [Accepted 256 KiB site window #48](https://github.com/deucebucket/shadPS4/issues/48)
+- [Merged 256 KiB site-window PR #49](https://github.com/deucebucket/shadPS4/pull/49)
 
 ## Fork
 

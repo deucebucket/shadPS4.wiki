@@ -1,0 +1,97 @@
+Issue 48 two-pair foreground A/B
+
+Exact binary
+commit=2178ab75ca467407da091dced8b61dcc7c8e1032
+bytes=374310080
+sha256=69eee84f901d257f7a546b0551f4259c7fe0f08043e833a568da8d21a04da3da
+
+Pair 1 control
+run=20260821-153454-fork
+selector=off
+last600_fps_mean=9.064
+last600_fps_median=8.585
+last600_fps_1pct=7.218
+last600_frametime_mean_ms=111.210
+last600_frametime_median_ms=116.488
+last600_frametime_p95_ms=124.879
+tail8_downloaded_bytes=174385344
+tail8_finish_total_ms=1991.913
+tail8_request_rate=113.410
+tail8_finish_share_pct=22.061
+exit_status=0
+
+Pair 1 candidate
+run=20260821-153735-fork
+selector=0x809b1dfe:256
+last600_fps_mean=9.252
+last600_fps_median=9.510
+last600_fps_1pct=7.500
+last600_frametime_mean_ms=108.946
+last600_frametime_median_ms=105.148
+last600_frametime_p95_ms=117.760
+tail8_downloaded_bytes=152865408
+tail8_finish_total_ms=1731.563
+tail8_request_rate=127.832
+tail8_finish_share_pct=21.616
+tail8_site_window_hits=359
+exit_status=0
+
+Pair 1 candidate delta
+fps_median_pct=+10.775
+frametime_median_pct=-9.735
+downloaded_bytes_pct=-12.340
+finish_total_ms_pct=-13.070
+request_rate_pct=+12.717
+finish_share_pct=-2.017
+
+Pair 2 control
+run=20260821-154101-fork
+selector=off
+last600_fps_mean=9.246
+last600_fps_median=8.680
+last600_fps_1pct=7.505
+last600_frametime_mean_ms=108.925
+last600_frametime_median_ms=115.204
+last600_frametime_p95_ms=117.380
+tail8_downloaded_bytes=147521088
+tail8_finish_total_ms=1815.509
+tail8_request_rate=119.311
+tail8_finish_share_pct=21.153
+exit_status=0
+
+Pair 2 candidate
+run=20260821-154342-fork
+selector=0x809b1dfe:256
+last600_fps_mean=9.279
+last600_fps_median=9.271
+last600_fps_1pct=7.504
+last600_frametime_mean_ms=108.534
+last600_frametime_median_ms=107.863
+last600_frametime_p95_ms=116.925
+tail8_downloaded_bytes=136519936
+tail8_finish_total_ms=1733.975
+tail8_request_rate=128.970
+tail8_finish_share_pct=21.839
+tail8_site_window_hits=365
+exit_status=0
+
+Pair 2 candidate delta
+fps_median_pct=+6.809
+frametime_median_pct=-6.372
+downloaded_bytes_pct=-7.457
+finish_total_ms_pct=-4.491
+request_rate_pct=+8.096
+finish_share_pct=+3.243
+
+Two-pair settled averages
+fps_mean=9.1550->9.2655 (+1.207%)
+fps_median=8.6325->9.3905 (+8.781%)
+fps_1pct=7.3615->7.5020 (+1.909%)
+frametime_median_ms=115.8460->106.5055 (-8.063%)
+frametime_p95_ms=121.1295->117.3425 (-3.126%)
+
+Verdict
+accepted=true
+scope=Stationary cannery right-stick tutorial scene; modest gain, not a real-time-playability claim.
+reason=Both matched pairs improved settled median FPS/frame time and reduced downloaded bytes and finish time; request rate rose but did not erase the measured median gain.
+selector_after_test=off

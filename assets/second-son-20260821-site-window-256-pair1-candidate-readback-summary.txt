@@ -1,0 +1,13 @@
+log=/home/deck/Games/shadPS4-second-son/runs/20260821-153735-fork/console.log
+intervals=8/98
+window_kib=512
+site_window_kib=256 site_window_hits=359
+requests=1024 writes=432 reads=592
+requested_bytes=8192 downloaded_bytes=152865408
+amplification=18660.328x copies_per_request=84.938
+finish_total_ms=1731.563 finish_avg_ms_per_request=1.690979 finish_max_ms=25.899
+bounded_repeats=926 no_downloads=460
+wall_total_ms=8010.502 request_rate=127.832 finish_share_pct=21.616
+hottest_pages=0x2edaf8000:142(w142), 0x2edb4e000:61(w61), 0x24bf86000:56(w56), 0x2edb4d000:29(w29), 0x26d610000:9(w0)
+hottest_sites=0x809b1dfe@0x2edaf8000:142(w142), 0x809b1dfe@0x2edb4e000:61(w61), 0xb49827@0x24bf86000:56(w56), 0x809b1dfe@0x2edb4d000:29(w29), 0xb5b6e0@0x26d610000:9(w0)
+hottest_contexts=0x809b1dfe@0x2edaf8000:8i/142r(w142) rcx=0x16-0x9a rdx=0xb0-0x4d0 last_rdi=0x2edaf89a0 last_rsi=0x201c299d0
