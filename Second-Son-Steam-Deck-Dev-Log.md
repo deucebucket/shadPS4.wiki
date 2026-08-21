@@ -358,6 +358,98 @@ Individual interval wait shares ranged from **90.3% to 98.5%**. This repeated do
 
 Decision: **merged as behavior-neutral, opt-in measurement—not as a performance improvement**. The next optimization target is the number or duration of safe timeline waits, not queue submission.
 
+## Outstanding readback depth merged — issue #31 / PR #32 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** [PR #32](https://github.com/deucebucket/shadPS4/pull/32) added opt-in counters for how many precise readbacks are already outstanding when another arrives. It was reviewed and merged into `deck-second-son`; premerge and postmerge foreground runs both exited normally with correct gameplay.
+- **What it means:** overlapping demand exists. In the official premerge run, 2,958 of 9,344 requests—31.66%—arrived behind another readback; weighted average depth was 1.713 and the maximum was 6.
+- **Why:** **outstanding depth** is the number of readback requests already in flight or queued. Depth above one means some waits may be candidates for a bounded shared `GpuComm` batch, but these counters do not perform batching or change completion behavior.
+- **What the next test proves — Unknown:** a separate batching candidate must show that compatible waits can be combined while every request still completes its own backing-memory writeback and tracker transition in the correct order.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | Concurrent readback demand is common enough to measure. | 31.66% queued arrivals, average depth 1.713, maximum 6 across 9,344 premerge requests |
+| **Proven** | The counters are measurement-only and preserve the default path. | Reviewed two-file PR; opt-in stats; normal stats-off path avoids the new atomic counter |
+| **Proven** | No measurable counter regression appeared in these foreground runs. | Candidate 6.67 FPS median; immediate merged-build control 6.00; postmerge proof 6.67, all exit 0 |
+| **Inference** | Some waits may be batchable. | Depth above one creates an opportunity, but compatibility and ordering have not been tested |
+| **Unknown** | Whether batching improves speed. | The scene/environment varied, and this PR contains no batching behavior |
+
+### Foreground comparison
+
+| Run | Samples | Median FPS | Median frame time | Median CPU | Median GPU | Purpose |
+|---|---:|---:|---:|---:|---:|---|
+| Official premerge candidate | 1,830 | **6.67** | **149.98 ms** | 44.35% | 45% | counter and correctness proof |
+| Immediate merged-build control | 1,477 | **6.00** | **166.62 ms** | 46.72% | 69% | immediate counter-regression check |
+| Exact postmerge Steam/Gamescope proof | 904 | **6.67** | **150.02 ms** | 41.96% | 43% | merged binary, shortcut, and rendering proof |
+
+The control's lower FPS means there is **no measurable counter regression in these runs**. It does **not** mean the counters improve FPS: the screenshot/camera moment and surrounding scene/environment varied, so the measured difference is not a controlled performance gain.
+
+Official premerge candidate:
+
+![Premerge outstanding-depth foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-foreground.png)
+
+Immediate merged-build control:
+
+![Immediate merged-build control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-control-foreground.png)
+
+Exact postmerge binary in Steam/Gamescope, visibly showing Delsin, the correct cannery, lighting/materials, and objective:
+
+![Postmerge outstanding-depth foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-merged-foreground.png)
+
+| Evidence | Local source | Published asset | Bytes | SHA-256 |
+|---|---|---|---:|---|
+| Premerge candidate | `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-readback-depth-foreground.png` | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-foreground.png) | 2,128,499 | `83416e2d8b294066a7b803b2a9afa54aeabbc115411f34c2e4121adb4c78c352` |
+| Immediate control | `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-readback-depth-control-foreground.png` | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-control-foreground.png) | 2,189,891 | `4c77d050a8e706cf25f7a92dc3e402dbd6bb2a2d422cad78002b740f7243a2a2` |
+| Postmerge proof | `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-readback-depth-merged-foreground.png` | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-depth-merged-foreground.png) | 2,146,869 | `f978f9ed7c462b5e3585db1d96b5ba314269cad69c4a282fb543d719551e3bdf` |
+
+### Exact source and merge state
+
+- Tracking: [issue #31](https://github.com/deucebucket/shadPS4/issues/31), closed completed
+- Final proof: [issue #31 comment](https://github.com/deucebucket/shadPS4/issues/31#issuecomment-5372968474)
+- Reviewed and merged change: [PR #32](https://github.com/deucebucket/shadPS4/pull/32)
+- Source commit: `6d0b06a66c1466b8703002800e79e92f92055c32`
+- Merge commit: `9f0c6dc2e0085644de67265aa7adb3d485825911`
+- Topic branch `diag/readback-outstanding-depth`: pruned locally and remotely after merge
+- Worktrees `/home/deck/Projects/shadPS4-deck-runtime` and `/home/deck/Projects/shadPS4-sync-clean`: both synchronized to `9f0c6dc2e0085644de67265aa7adb3d485825911`
+- Upstream remains fetch-only and untouched.
+
+### Official premerge counter totals
+
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-115912-fork`; exit 0
+- Complete intervals: 73
+- Requests: 9,344
+- Queued arrivals: 2,958 (**31.66%**)
+- Weighted average outstanding depth: **1.713**
+- Maximum outstanding depth: **6**
+- Submission: 959.652 ms (**2.21%**)
+- GPU timeline wait: 42,469.874 ms (**97.79%**)
+
+### Immediate merged-build control
+
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-120359-fork`; exit 0
+- Samples: 1,477
+- Verdict: no measurable instrumentation regression, but no performance improvement can be claimed from a scene-variable comparison
+
+### Exact postmerge binary and proof
+
+- Binary: `/home/deck/Games/shadPS4-second-son/builds/9f0c6dc2-readback-depth/shadps4`
+- Binary size: 374,195,296 bytes
+- Binary SHA-256: `70af0f0fc30a876c105346549fcf1f43d6d468141dcdc83b8a454f9592c383aa`
+- Build policy: `ENABLE_USERFAULTFD=OFF`
+- Run: `/home/deck/Games/shadPS4-second-son/runs/20260821-121000-fork`; exit 0
+- Complete intervals: 29
+- Requests: 3,712
+- Queued arrivals: 850 (**22.90%**)
+- Weighted average outstanding depth: **1.570**
+- Maximum outstanding depth: **6**
+- GPU timeline wait share: **97.51%**
+- The diagnostic Steam shortcut retains this exact merged binary.
+
+Decision: **merged as reviewed, opt-in measurement with no behavior change and no performance win claimed**. The next gate is a separate bounded `GpuComm` batching experiment that preserves per-request writeback and tracker completion.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -444,6 +536,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - [Issue #27](https://github.com/deucebucket/shadPS4/issues/27) closed as not planned after a local-only deferred-completion prototype produced almost-black rendering and a page-protection assertion. No commit was pushed and no PR was opened.
 - [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) rejected the existing optional `userfaultfd` backend: it missed CPU read faults, degraded the scene, and regressed median FPS from 7.50 to 2.86. Source remained unchanged and no PR was opened.
 - [PR #30](https://github.com/deucebucket/shadPS4/pull/30) merged opt-in finish-split counters at `dd62907ebf5a4d15d7517fbe4ee8d357d6259e90`; issue #29 closed completed after correct exact-commit foreground proof showed a 97.92% weighted GPU-wait share.
+- [PR #32](https://github.com/deucebucket/shadPS4/pull/32) merged reviewed, opt-in outstanding-depth counters at `9f0c6dc2e0085644de67265aa7adb3d485825911`; issue #31 closed completed after premerge, immediate-control, and exact postmerge foreground proof.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -467,6 +560,8 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [`userfaultfd` A/B #28](https://github.com/deucebucket/shadPS4/issues/28) | Closed; not planned | Missing read-fault coverage and 61.9% FPS regression; no source change |
 | [Finish split #29](https://github.com/deucebucket/shadPS4/issues/29) | Closed; completed | 63-interval foreground proof identified GPU timeline waiting |
 | [Finish counters PR #30](https://github.com/deucebucket/shadPS4/pull/30) | Merged | Opt-in measurement; default runtime behavior unchanged |
+| [Outstanding depth #31](https://github.com/deucebucket/shadPS4/issues/31) | Closed; completed | 31.66% queued arrivals and maximum depth 6 in official run |
+| [Depth counters PR #32](https://github.com/deucebucket/shadPS4/pull/32) | Merged | Reviewed opt-in measurement; no behavior change |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -485,13 +580,13 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** readback counters are merged; smaller windows showed no FPS win; unsafe deferred completion and `userfaultfd` paths failed; and finish-split measurement now attributes 97.92% of finish time to the GPU timeline wait.
-- **What it means:** the current controls remain the safest measured choice, and queue submission is too small to be the main optimization target.
-- **Why:** a **scheduler completion** forces the emulator to wait until queued GPU work reaches a required timeline point. PR #30 preserves that behavior and measures it without changing the default path.
-- **What the next test proves — Unknown:** a narrow wait-reduction or safe-coalescing candidate must preserve every `GpuComm` tracker/protection transition; separately, per-bucket contention timing will test the sleep-queue hotspot.
+- **What happened — Proven:** finish-split measurement attributes 97.92% of finish time to GPU waiting, and depth measurement found 31.66% of requests arriving behind another outstanding readback with maximum depth 6.
+- **What it means:** there is measured overlap that a bounded batch might use, but no batching or performance gain exists yet.
+- **Why:** a **scheduler completion** waits for a GPU timeline point. Combining only compatible waits could reduce repeated completions, but every request must still receive its own backing-memory writeback and tracker completion on `GpuComm`.
+- **What the next test proves — Unknown:** a separate bounded batching A/B must prove both ordering correctness and a matched foreground speed improvement; separately, per-bucket contention timing will test the sleep-queue hotspot.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, and `spin` selected; keep finish-split counters opt-in and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
-2. Design the smallest experiment that reduces or safely combines GPU timeline waits while leaving backing-memory, tracker, and page-protection ownership/order on `GpuComm`.
+2. Create a separate bounded `GpuComm` batching A/B that combines only compatible waits while preserving per-request backing-memory writeback, tracker completion, and page-protection order.
 3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and timing counters.
 5. Require correct rendering and process completion before interpreting performance; measurement code alone is not a speedup.
