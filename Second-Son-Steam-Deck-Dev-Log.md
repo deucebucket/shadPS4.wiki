@@ -943,7 +943,7 @@ The lower wait figures prove the selector affected the intended scheduling signa
 
 The screenshots are proof of scene correctness and reachability, not proof that the candidate is faster. The retained summaries supply the performance decision.
 
-### Source, review, and final state
+### Source, review, and PR-completion state
 
 - Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4)
 - [Issue #39](https://github.com/deucebucket/shadPS4/issues/39): closed completed
@@ -1139,7 +1139,7 @@ The uncompressed longer-run console is 165,225 bytes with SHA-256 `34e7d51350f62
 - Validation: build passed; four focused parser/sleep-queue tests passed; parser remains compatible with legacy logs
 - Final merged binary: 374,288,648 bytes, SHA-256 `fc9aa914eed986a1331b96e627723d67ed0a3fb4b270c6982527e78afec45414`, embedded identity `v.0.18.0-71-g35f779e7`
 - Stable source worktree: clean and synchronized at the merge
-- Build worktree: detached at the merge
+- Build worktree at PR #43 completion: detached at the merge; later diagnostic work may reuse it
 - Topic `diag/precise-fault-sites`: pruned locally and remotely
 - Selected readback window / batch limit: `512` KiB / `1`
 - Selected worker mask: `0,1,6,7`
