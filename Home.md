@@ -30,7 +30,7 @@ The screenshot above proves visible, controllable cannery gameplay with the expe
 - **Why:** measurement separates time spent finishing GPU readbacks from guesses based only on total CPU/GPU use. The 512 KiB readback window remains the control because 4, 64, and 256 KiB did not improve median FPS.
 - **What the next test proves — Unknown:** [draft PR #26](https://github.com/deucebucket/shadPS4/pull/26) is only an A/B harness for sleep-queue locks. It is unmerged and must not be promoted unless a successor equals or beats the spin control without regressions.
 
-Safe selected state: readback completion `sync`; readback statistics enabled (`1`); readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). No emulator is running. Upstream remains fetch-only and untouched.
+Safe selected state: `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled (`1`); readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). No emulator is running. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -38,6 +38,7 @@ Safe selected state: readback completion `sync`; readback statistics enabled (`1
 - [Milestone issue #4](https://github.com/deucebucket/shadPS4/issues/4) — overall Deck acceptance criteria
 - [Readback optimization issue #11](https://github.com/deucebucket/shadPS4/issues/11) — current performance bottleneck
 - [Rejected deferred-completion issue #27](https://github.com/deucebucket/shadPS4/issues/27) — closed correctness failure with foreground proof
+- [Rejected userfaultfd issue #28](https://github.com/deucebucket/shadPS4/issues/28) — existing optional backend missed read faults and regressed foreground speed
 - [Sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — current measurement gate
 - [Draft sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — experimental harness, intentionally unmerged
 
@@ -51,12 +52,13 @@ Safe selected state: readback completion `sync`; readback statistics enabled (`1
 | Memory safety | Buffer-cache LRU collection restored | [PR #6](https://github.com/deucebucket/shadPS4/pull/6) |
 | Readback evidence | Instrumentation merged; smaller windows rejected | [PR #24](https://github.com/deucebucket/shadPS4/pull/24) |
 | Deferred completion | Rejected: almost-black rendering, protection assertion, exit 133 | [Issue #27 result](https://github.com/deucebucket/shadPS4/issues/27#issuecomment-5372158023) |
+| Linux `userfaultfd` | Rejected: no recorded read faults, degraded visuals, 2.86 vs 7.50 median FPS | [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Active experiment | Sleep-queue A/B harness is draft and unmerged | [Issue #25](https://github.com/deucebucket/shadPS4/issues/25) / [PR #26](https://github.com/deucebucket/shadPS4/pull/26) |
 
 ## Next gates
 
-1. Keep synchronous readback completion, statistics enabled, the 512 KiB window, and the original spin lock selected.
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, statistics enabled, the 512 KiB window, and the original spin lock selected.
 2. Before moving readback work between threads again, instrument and prove the full tracker/protection ownership and synchronization order exposed by [issue #27](https://github.com/deucebucket/shadPS4/issues/27).
 3. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Re-test any successor against its matched foreground control; do not treat lower CPU use or an invalid high-FPS overlay as a speed win.

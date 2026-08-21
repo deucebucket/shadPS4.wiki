@@ -235,6 +235,65 @@ The figures summarize the final 20 logged readback intervals for each matched ru
 
 Decision: **rejected on correctness, never pushed, and never opened as a PR**. Issue #27 is closed as not planned. A future design must keep synchronization ordering intact or directly prove every tracker/protection ownership transition.
 
+## Rejected Linux `userfaultfd` backend — issue #28 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the existing optional Linux `userfaultfd` backend was enabled in a separate build of the exact merged base and compared with a fresh safe control. The candidate initially drew a recognizable cannery and Delsin, then degraded badly; its final median fell to 2.86 FPS versus 7.50 FPS for the control.
+- **What it means:** this backend is not a Steam Deck performance win for Second Son. It missed the CPU read-fault class used by the correct path and made matched gameplay 61.9% slower.
+- **Why:** **`userfaultfd`** is a Linux interface that delivers protected-memory page faults to a handler thread. Candidate readback intervals contained 128 writes and zero reads, while the safe signal-handler path again recorded about 54–99 reads among each 128 events. The candidate therefore did not preserve the full read/write tracking behavior this title needs.
+- **What the next test proves:** the CMake flag stays off. Any future backend must first prove both CPU read and write faults reach the tracker, then match correct foreground rendering before performance is interpreted.
+
+### Result
+
+**Proven negative result:** `ENABLE_USERFAULTFD=ON` regressed median FPS by 61.9% and increased median frame time by 162.3% against the fresh safe control. The candidate's visual degradation and missing read-fault events independently fail the acceptance gate.
+
+| Variant | Samples | Median FPS | Median frame time | Median CPU | Median GPU | Readback events | Decision |
+|---|---:|---:|---:|---:|---:|---|---|
+| Safe control, flag OFF | 1,569 | **7.50** | **133.35 ms** | 54.83% | 48% | reads restored, about 54–99 of each 128 | keep selected |
+| `userfaultfd`, flag ON | 1,689 | **2.86** | **349.77 ms** | 56.08% | 28% | 128 writes / 0 reads | reject |
+
+Candidate versus fresh control: **−61.9% median FPS** and **+162.3% median frame time**. The similar CPU load did not translate into useful frame production, and lower GPU use accompanied the slowdown rather than a speedup.
+
+### Foreground evidence
+
+Candidate — recognizable cannery/Delsin at capture time, followed by severe degradation:
+
+![Rejected userfaultfd candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-userfaultfd-foreground.png)
+
+Fresh safe control — correct cannery lighting and scene:
+
+![Fresh synchronous safe control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-userfaultfd-control-foreground.png)
+
+| Evidence | Local source | Published asset | Bytes | SHA-256 |
+|---|---|---|---:|---|
+| Candidate | `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-userfaultfd-foreground.png` | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-userfaultfd-foreground.png) | 1,302,178 | `5cf3dee12028f641d105fdb628917fcacaaf1d9bf57d7c51710402a38a824d81` |
+| Safe control | `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-userfaultfd-control-foreground.png` | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-userfaultfd-control-foreground.png) | 2,152,071 | `014369208c33f0b724701a712f25181e1b3e51089b81a866b189367c83fceda4` |
+
+### Exact build and run evidence
+
+- Tracking: [issue #28](https://github.com/deucebucket/shadPS4/issues/28)
+- Exact source base for both builds: `1fe67033b27281e9b82d847d1e67fdc33fb22a36`
+- Candidate configuration: `ENABLE_USERFAULTFD=ON`
+- Candidate binary: 374,194,016 bytes
+- Candidate binary SHA-256: `66ad05d9a21760eb281b2a9b42ed806d28c5354147436a640bd438a92ceb7e9a`
+- Candidate binary preserved at `/home/deck/Games/shadPS4-second-son/builds/1fe67033-userfaultfd/shadps4`
+- Candidate run: `/home/deck/Games/shadPS4-second-son/runs/20260821-111557-fork`
+- Safe control configuration: `ENABLE_USERFAULTFD=OFF`
+- Safe control binary: 374,167,128 bytes
+- Safe control binary SHA-256: `964dc13da1a4fa9610c544aee009bd390c5c2e7dabf104e3ecf3f0692ed860c0`
+- Safe control run: `/home/deck/Games/shadPS4-second-son/runs/20260821-112022-fork`
+- Both runs: foreground diagnostic Steam shortcut; synchronous completion; 512 KiB window; statistics enabled; spin lock
+
+### Decision and restored state
+
+- `ENABLE_USERFAULTFD=OFF` remains selected.
+- The exact safe binary is restored to the diagnostic build.
+- Source was not changed; no branch, commit, PR, or push was created for this A/B.
+- Upstream remains untouched.
+
+Decision: **rejected, no source PR, and no performance win**. The existing backend does not cover the read-fault behavior required by this workload.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -284,6 +343,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 
 ### Current safe selected state
 
+- CMake flag: `ENABLE_USERFAULTFD=OFF`
 - `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
 - `/home/deck/Games/shadPS4-second-son/sleepq-lock.txt`: `spin`
 - `/home/deck/Games/shadPS4-second-son/sleepq-spins.txt`: `256` (ignored while spin mode is selected)
@@ -318,6 +378,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - [PR #24](https://github.com/deucebucket/shadPS4/pull/24) merged readback instrumentation, passed its parser/build gates, and reached correct foreground gameplay; issue #21 closed.
 - Readback-window A/B kept 512 KiB after 4, 64, and 256 KiB produced no median-FPS win.
 - [Issue #27](https://github.com/deucebucket/shadPS4/issues/27) closed as not planned after a local-only deferred-completion prototype produced almost-black rendering and a page-protection assertion. No commit was pushed and no PR was opened.
+- [Issue #28](https://github.com/deucebucket/shadPS4/issues/28) rejected the existing optional `userfaultfd` backend: it missed CPU read faults, degraded the scene, and regressed median FPS from 7.50 to 2.86. Source remained unchanged and no PR was opened.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -338,6 +399,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [Readback issue #21](https://github.com/deucebucket/shadPS4/issues/21) | Closed | Measurement implementation complete |
 | [Readback PR #24](https://github.com/deucebucket/shadPS4/pull/24) | Merged | Counters and selectable 512 KiB control in `deck-second-son` |
 | [Deferred completion #27](https://github.com/deucebucket/shadPS4/issues/27) | Closed; not planned | Local-only prototype rejected on rendering/assertion correctness |
+| [`userfaultfd` A/B #28](https://github.com/deucebucket/shadPS4/issues/28) | Closed; not planned | Missing read-fault coverage and 61.9% FPS regression; no source change |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -356,12 +418,12 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** readback counters are merged, smaller windows showed no FPS win, deferred completion failed rendering and asserted, and every simple sleeping-lock variant regressed the spin control.
+- **What happened — Proven:** readback counters are merged; smaller windows showed no FPS win; deferred completion failed rendering and asserted; `userfaultfd` missed read faults and regressed speed; and every simple sleeping-lock variant regressed the spin control.
 - **What it means:** the current controls remain the safest measured choice. The next change needs finer evidence rather than another window-size or generic mutex guess.
 - **Why:** a **scheduler completion** forces the emulator to wait for queued GPU work, while a contended lock controls when host threads can continue. Both can create idle time, but the existing A/B results do not yet identify a safe shortcut.
 - **What the next test proves — Unknown:** tracker/protection ownership instrumentation must establish a safe readback handoff boundary; separately, per-bucket contention timing will distinguish a truly hot shared bucket from broad lock overhead and operating-system wake latency.
 
-1. Keep synchronous completion, readback statistics enabled, `512` KiB, and `spin` selected; do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, readback statistics enabled, `512` KiB, and `spin` selected; do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
 2. Before another deferred-completion prototype, instrument and prove the complete backing-memory, tracker, and page-protection ownership/order exposed by [issue #27](https://github.com/deucebucket/shadPS4/issues/27).
 3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Capture the same controllable cannery checkpoint with each matched control and successor, retaining foreground screenshots plus relevant MangoHud and task-clock/cycle windows.
