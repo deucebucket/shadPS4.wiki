@@ -1,0 +1,52 @@
+Issue 51 precise-readback counters runtime-profile A/B
+Exact emulator binary for every run: 4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa
+Global readback window: 512 KiB
+Selected write-site window: 0x809b1dfe:256 KiB
+Workers: 0,1,6,7
+Sleep-queue stats: off
+
+Initial attempted candidate (excluded)
+  run: 20260821-161131-fork
+  intended: counters off
+  actual: counters on
+  proof: system.txt and console resolved precise_readback_stats=1
+  result: exposed that run_second_son.sh ignored readback-stats.txt
+
+Launcher repair
+  issue: #51
+  PR: #52
+  source commit: b256713a1db84a8ebde734c1101d276d9dbc6c97
+  merge commit: b962c584cd54b3292e1059f8a4e4daac02c67661
+  behavior: environment > validated file > safe counters-on default
+  source recorded in each system.txt
+
+Usable matched main-shortcut pair, last 600 samples
+  counters on:  20260821-160747-fork
+    FPS mean 9.156, median 8.594, 1% low 7.499
+    frame time mean 109.984 ms, median 116.356 ms, p95 117.242 ms
+  counters off: 20260821-162302-fork
+    FPS mean 9.137, median 8.594, 1% low 7.096
+    frame time mean 110.283 ms, median 116.361 ms, p95 119.199 ms
+  off relative to on:
+    FPS mean -0.208%, median +0.000%, 1% low -5.374%
+    frame time mean +0.272%, median +0.004%, p95 +1.669%
+
+Reverse-order control (not performance-comparable)
+  counters off: 20260821-161754-fork, last-600 median 8.596 FPS / 116.328 ms
+  counters on:  20260821-163032-fork, last-600 median 7.496 FPS / 133.405 ms
+  The counters-on run drifted into a different later workload: full-run GPU p95 was 69%
+  versus 43-45% in the comparable runs, and its late frame-time distribution changed sharply.
+  It proves correct rendering, file resolution, audio, and exit, but it is excluded from the
+  performance decision rather than misreported as a counters-off gain.
+
+Decision
+  Reject counters-off as a performance promotion. The valid pair has identical median FPS and
+  a 0.005 ms median-frame-time difference, while lows and p95 slightly regress. Keep counters on
+  for continuing development because no repeatable overhead was measured. Keep the repaired
+  file switch as an opt-in diagnostic/play profile control.
+
+Completion state
+  readback-stats.txt: 1
+  no emulator process
+  GPU policy: auto
+  source/build worktrees: merge b962c584, clean

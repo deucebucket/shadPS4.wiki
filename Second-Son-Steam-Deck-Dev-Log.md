@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut now carries its correct computed AppID and launches the stable Deck wrapper in foreground Gaming Mode. The main-library run reached the correctly lit cannery with Delsin and the `ESCAPE SHERIFF` objective visible, opened 48 kHz stereo, and exited 0.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut now carries its correct computed AppID, and its stable launcher now honors the validated `readback-stats.txt` profile. The true counters-off smoke reached the correctly lit cannery, opened 48 kHz stereo, emitted no counter reports, and exited 0.
 
-The game is still **not playable**. The shortcut repair is host integration, not an FPS change. The separate 256 KiB site-window result remains a modest stationary-scene improvement and still needs broader moving-gameplay coverage.
+The game is still **not playable**. The valid same-main counters-on/off pair measured identical 8.594 median FPS, so counters off was rejected as a performance promotion. The launcher correctness fix remains merged; readback counters are restored on for development evidence.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the stored unsigned shortcut AppID changed from stale `2792672321` to computed `4064678006` (signed `-230289290`) without changing the stable launcher target. Gamescope and Steam then associated the foreground session with the corrected ID and launch ID `17457659104574046208`.
-- **What it means:** the expected main library card—not only the diagnostic shortcut—now launches the exact merged build and owns the game window/session correctly.
-- **Why:** an **AppID** is Steam's 32-bit shortcut identity. Steam may display the same bits as unsigned `4064678006` or signed `-230289290`; the wider **launch ID** identifies the running non-Steam game session.
-- **What the next test proves — Unknown:** host integration is complete unless the shortcut identity fields change. The next emulator evidence must come from broader gameplay, not another AppID edit.
+- **What happened — Proven:** the first intended-off run exposed a dead profile file because the log still resolved counters to `1`. PR #52 fixed the launcher, and a valid on/off pair found no median-FPS benefit from disabling the counters.
+- **What it means:** the configuration switch is real now, but it is diagnostic—not a faster play profile. Counters remain on so future runs retain readback evidence.
+- **Why:** **precise-readback counters** measure when emulated GPU work must be made visible to the CPU. They do not change that synchronization. Removing their bookkeeping changed mean FPS by −0.208% and median frame time by +0.004% in the valid pair.
+- **What the next test proves — Unknown:** the next useful optimization must reduce actual synchronization work while preserving rendering, audio, controls, run-state proof, and foreground pacing.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1575,6 +1575,103 @@ The uncompressed console is 162,298 bytes with SHA-256 `acbbaa30b9f6332c59b52c15
 
 Decision: **keep the corrected main shortcut identity and stable launcher target.** This closes the library/frontend integration problem; it does not claim an FPS gain or playability.
 
+## Readback-statistics profile repaired; counters-off speed idea rejected — issue #51 / PR #52 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** an intended counters-off run still recorded `precise_readback_stats=1`, exposing that `readback-stats.txt` was ignored. PR #52 repaired the launcher, proved a true counters-off foreground launch, and enabled a valid same-main A/B.
+- **What it means:** the switch works, but counters off did not make this workload faster. The launcher fix is kept; the proposed counters-off performance promotion is rejected.
+- **Why:** a **runtime profile** is a small configuration file read when the launcher starts. The repaired order is explicit environment override, then a validated file value, then the safe counters-on default. In the comparable pair, both modes measured 8.594 median FPS and their median frame times differed by only 0.005 ms.
+- **What the next test proves — Unknown:** no further counters-off test is justified without a new reason to expect material overhead. Performance work should change the underlying readback waits, not only their measurement.
+
+### Scope and success condition
+
+The task had two separate gates:
+
+1. **Launcher correctness:** selecting `0` in `readback-stats.txt` must actually launch with counters off, record the source in `system.txt`, retain correct rendering/audio, emit no readback counter reports, and exit cleanly.
+2. **Performance promotion:** counters off must improve a comparable foreground workload by more than run noise without harming lows or frame-time tails.
+
+The launcher gate passed. The performance gate did not.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | The original intended-off run was invalid because both system and console evidence resolved counters to `1`. | Excluded run `20260821-161131-fork` |
+| **Proven** | PR #52 makes the launcher resolve environment → validated file → safe-on default and records the selected source. | One-file merged change; true-off smoke system/log |
+| **Proven** | Counters off did not improve the valid pair: median FPS was 8.594 in both modes. | Exact final-600 comparison |
+| **Inference** | Counter overhead is below the noise floor in this stationary main-shortcut workload. | Mean FPS −0.208%; median frame time +0.004% with counters off |
+| **Unknown** | Whether a substantially different workload changes counter overhead. | Reverse run changed workload and is excluded rather than used as proof |
+
+### Invalid first attempt and retained launcher fix
+
+The initial intended-off run `/home/deck/Games/shadPS4-second-son/runs/20260821-161131-fork` is excluded. Its `system.txt` and console proved `precise_readback_stats=1`: the existing `readback-stats.txt` setting was dead and the run was not an off candidate.
+
+[PR #52](https://github.com/deucebucket/shadPS4/pull/52) changed one launcher file with 21 insertions and 1 deletion:
+
+- source commit: [`b256713a1db84a8ebde734c1101d276d9dbc6c97`](https://github.com/deucebucket/shadPS4/commit/b256713a1db84a8ebde734c1101d276d9dbc6c97)
+- merge commit: [`b962c584cd54b3292e1059f8a4e4daac02c67661`](https://github.com/deucebucket/shadPS4/commit/b962c584cd54b3292e1059f8a4e4daac02c67661)
+- resolution: environment override → validated profile file → safe counters-on default
+- validation: `bash -n`, `git diff --check`, invalid `banana` fail-safe, and true-off foreground smoke passed
+- limitation: ShellCheck was unavailable and was not run
+
+The true-off smoke `/home/deck/Games/shadPS4-second-son/runs/20260821-161754-fork` recorded `precise_readback_stats=0` and its file source, emitted no counter reports, retained the correct lit scene and 48 kHz stereo main output, and exited 0.
+
+![True counters-off launcher smoke in foreground Gamescope](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-smoke-hud.png)
+
+### Valid comparable A/B — counters off does not win
+
+Both valid comparison runs used the same normal main shortcut, exact emulator binary SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`, 512 KiB global window, `0x809b1dfe:256` site window, workers `0,1,6,7`, sleep-queue statistics off, and the same stationary cannery workload. The decision uses each run's final 600 samples.
+
+| Metric | Counters on `20260821-160747-fork` | Counters off `20260821-162302-fork` | Off relative to on |
+|---|---:|---:|---:|
+| FPS mean | 9.156 | 9.137 | −0.208% |
+| FPS median | 8.594 | 8.594 | 0.000% |
+| FPS 1% low | 7.499 | 7.096 | −5.374% |
+| Frame time mean | 109.984 ms | 110.283 ms | +0.272% |
+| Frame time median | 116.356 ms | 116.361 ms | +0.004% |
+| Frame time p95 | 117.242 ms | 119.199 ms | +1.669% |
+
+![Counters-on A run](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-a-hud.png)
+
+![Counters-off A run](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-a-hud.png)
+
+The median is identical, the 0.005 ms median-frame-time difference is noise, and the low/tail metrics move slightly in the wrong direction. Decision: **reject counters off as a performance promotion.**
+
+### Reverse-order run — correctness proof only
+
+The reverse counters-on run `/home/deck/Games/shadPS4-second-son/runs/20260821-163032-fork` proved the merged launcher could switch back on while preserving the correct scene, 48 kHz stereo, and exit 0. It is not a valid performance comparison: its full-run GPU p95 was 69%, versus 43–45% for the comparable runs, and its late workload shifted to 7.496 median FPS / 133.405 ms. The preceding off smoke measured 8.596 / 116.328 ms in its final 600, but that apparent gap is excluded rather than misreported as a counters-off gain.
+
+![Counters-on reverse run; excluded from performance comparison because workload drifted](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-b-drift-hud.png)
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Counters-on A HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-a-hud.png) | 1,517,564 bytes | `59e5dd4cd8955c9121c33f35ad341d9b3fd75da2b033af200d390c158efdefe3` |
+| [True-off smoke HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-smoke-hud.png) | 1,553,349 bytes | `d7052872b26b2180664c86efaff9ebbd52de891cff23fe83138b1a41d5d354f8` |
+| [Counters-off A HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-a-hud.png) | 1,522,317 bytes | `a9724a87e7877c24e526d86ba70670e1ca7423e0525929fad0b6bfc0eb384767` |
+| [Counters-on B drift HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-b-drift-hud.png) | 1,515,668 bytes | `0e6a3d6b6b326dd694be735388d5e620e53e94ee3f40966a9457233d287a91f8` |
+| [Exact A/B decision record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-ab-comparison.txt) | 2,306 bytes | `6ec437353b59fe83914efab38cbfb2ad52100572216d6ef6bdd1d27db2a59d74` |
+| [On-A performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-a-performance-summary.txt) | 1,069 bytes | `4f4dc5741b3f21954b9c1c70bce52ee5f8a77c605726ac884e997ffae6a3f44b` |
+| [On-A system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-a-system.txt) | 5,406 bytes | `c8153a3d551510c7e9b49480310c1312646cb19a75d727b2956d500990aab6ec` |
+| [Off-smoke performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-smoke-performance-summary.txt) | 1,067 bytes | `0f7eb789498fd49f3037fb3e0694631bbf4c90f0063f3cf622f4cb10b2e53715` |
+| [Off-smoke system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-smoke-system.txt) | 5,519 bytes | `0be48be78554e8841b247f4f1ce05092a5acc872774d0e224ed33c3dab79cae2` |
+| [Off-A performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-a-performance-summary.txt) | 1,069 bytes | `ced67910433442d0e7b4366ab905feb4bc1ce3528216df7702efbabb64dbe42a` |
+| [Off-A system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-off-a-system.txt) | 5,491 bytes | `8b35127d5526ed0df79953ebd2999218f5005c40c55bdbb05cb9c2fe0c6b7c46` |
+| [On-B drift performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-b-drift-performance-summary.txt) | 1,073 bytes | `7f9e7aa09a529edcfd143295a185794a4df0665eb2019aa85ec902324b43cd1c` |
+| [On-B drift system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-stats-on-b-drift-system.txt) | 5,491 bytes | `f38fdb1bc8d0c42462b8d12d370c02465403d1265256b315d77c902047412901` |
+
+### Completion state
+
+- [Issue #51](https://github.com/deucebucket/shadPS4/issues/51): closed not planned; [exact result](https://github.com/deucebucket/shadPS4/issues/51#issuecomment-5375667626)
+- [PR #52](https://github.com/deucebucket/shadPS4/pull/52): merged; launcher correctness fix retained
+- Stable source and both worktrees: clean/synchronized at `b962c584cd54b3292e1059f8a4e4daac02c67661`; topic branch pruned locally/remotely
+- Restored profile: `readback-stats.txt=1`; no emulator running; GPU `auto`
+- Performance decision: counters off rejected; no win claimed
+
+Decision: **keep PR #52's validated launcher control, but keep counters on and reject counters off as a performance profile.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1618,6 +1715,7 @@ Decision: **keep the corrected main shortcut identity and stable launcher target
 - [Issue #46](https://github.com/deucebucket/shadPS4/issues/46) closed not planned and [draft PR #47](https://github.com/deucebucket/shadPS4/pull/47) closed unmerged after the 64 KiB exact-site candidate reduced finish time 30.354% but increased bytes and request rate without improving median gameplay performance.
 - [PR #49](https://github.com/deucebucket/shadPS4/pull/49) merged the 256 KiB exact-site selector at `26f257707b5c145207e05cba52e1cdf0fe827d34`; issue #48 closed completed after two foreground pairs improved stationary-scene median FPS by 8.781% on average.
 - [Issue #50](https://github.com/deucebucket/shadPS4/issues/50) closed completed after the normal Steam shortcut was corrected to AppID `4064678006` and its stable wrapper reached foreground gameplay under launch ID `17457659104574046208`; host-only, with no source PR.
+- [Issue #51](https://github.com/deucebucket/shadPS4/issues/51) closed not planned after a valid counters-on/off pair measured identical 8.594 median FPS; [PR #52](https://github.com/deucebucket/shadPS4/pull/52) kept and merged the independently useful validated launcher-profile fix at `b962c584cd54b3292e1059f8a4e4daac02c67661`.
 
 ## Current work map
 
@@ -1661,6 +1759,8 @@ Decision: **keep the corrected main shortcut identity and stable launcher target
 | [256 KiB exact-site issue #48](https://github.com/deucebucket/shadPS4/issues/48) | Closed; completed | Two-pair stationary-scene pacing gain with postmerge foreground proof |
 | [256 KiB exact-site PR #49](https://github.com/deucebucket/shadPS4/pull/49) | Merged | Validated selector selected as `0x809b1dfe:256`; 512 KiB global path retained |
 | [Main Steam shortcut #50](https://github.com/deucebucket/shadPS4/issues/50) | Closed; completed | Correct AppID and stable wrapper verified from the normal library entry in foreground gameplay |
+| [Counters-off performance #51](https://github.com/deucebucket/shadPS4/issues/51) | Closed; not planned | No speedup in the valid pair; counters restored on |
+| [Readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52) | Merged | Environment/file/default resolution fixed and verified in true-off foreground smoke |
 
 ### RR — Really Readable rundown
 
@@ -1677,10 +1777,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the main Steam library shortcut now has its correct computed AppID and stable wrapper target; the selected 256 KiB exact-site profile remains unchanged.
-- **What it means:** host launch integration is complete, while emulator performance remains approximately 9–10 FPS in the measured scene and is still not playable.
-- **Why:** Steam AppID/window ownership and emulator readback pacing are separate layers. Fixing the library identity makes foreground launch reliable but cannot remove GPU timeline waits.
-- **What the next test proves — Unknown:** broader moving gameplay must establish whether the selected midpoint remains correct and useful outside the stationary tutorial view.
+- **What happened — Proven:** the main shortcut identity and runtime-profile resolution are fixed; disabling precise-readback counters produced no valid-pair performance win, so counters are restored on.
+- **What it means:** host launch/configuration integration is complete, while emulator performance remains approximately 9–10 FPS in the measured scene and is still not playable.
+- **Why:** correct configuration reporting prevents false A/B labels. The counters only observe GPU timeline waits; turning observation off does not remove those waits.
+- **What the next test proves — Unknown:** broader moving gameplay must establish whether the selected 256 KiB site window remains correct and useful outside the stationary tutorial view.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -1688,6 +1788,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 4. Keep the **global** readback window at `512` KiB. Do not continue the global-window tests downward to 128/64 KiB without a different coherence mechanism; global 256 KiB was negative and global 4 KiB caused a request storm. The selected 256 KiB **exact-site** override is separate.
 5. Validate the selected profile with moving-camera, traversal, combat, and longer-session coverage. Require correct rendering/process completion and matched pacing evidence; the stationary result alone is not a whole-game speedup.
 6. Preserve the main shortcut name, executable, and start directory. If the name or executable changes, recompute the AppID and verify Gamescope/Steam ownership again before interpreting the launch.
+7. Keep `readback-stats.txt=1` for development evidence. The validated off switch remains available for controlled diagnostics, but the current A/B rejects it as a performance profile.
 
 ## How to reproduce benchmarks
 

@@ -21,6 +21,8 @@
 - [Accepted 256 KiB site window #48](https://github.com/deucebucket/shadPS4/issues/48)
 - [Merged 256 KiB site-window PR #49](https://github.com/deucebucket/shadPS4/pull/49)
 - [Completed main Steam shortcut #50](https://github.com/deucebucket/shadPS4/issues/50)
+- [Rejected counters-off performance #51](https://github.com/deucebucket/shadPS4/issues/51)
+- [Merged readback-profile launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52)
 
 ## Fork
 
