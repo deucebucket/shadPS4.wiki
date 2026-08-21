@@ -8,61 +8,62 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope. It is not playable yet.** The current known-good screenshot-aligned baseline averages **6.22 FPS** and has **5.48 FPS median** performance. The primary blocker is the cost of correctness-preserving precise GPU readbacks, tracked in [issue #11](https://github.com/deucebucket/shadPS4/issues/11).
+**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on the current merged `deck-second-son` branch. It is still not playable.** The latest 496-sample foreground descendant run has **6.60 FPS median** performance, and the later matched sleep-queue control reached **7.50 FPS median** at its checkpoint. These are reachability and diagnostic results, not a claim that 6–8 FPS is beautiful or playable.
 
-![Known-good foreground Gamescope baseline](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260820-foreground-gamescope-baseline.jpg)
+![Current merged readback-instrumented foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-pr4249-foreground.png)
 
-The screenshot above is a 1280×800 foreground Gamescope capture from the controllable cannery scene. The visible MangoHud overlay and the retained CSV provide independent proof that the title is running on the Deck.
-
-### RR — Really Readable rundown
-
-- **What happened:** shadPS4, the **emulator** that translates PS4 software for the Steam Deck, now gets Second Son into a real controllable scene with the picture drawn correctly.
-- **What it means:** booting and basic rendering are no longer the main problem, but 5–6 FPS is far below playable speed.
-- **Why:** the correct mode uses **precise GPU readbacks**—moments when the emulator must wait for graphics memory to be copied into a form the emulated PS4 CPU can safely read. Those waits keep both the Deck CPU and GPU from doing steady useful work.
-- **What the next test proves:** low-overhead counters will show how often readbacks happen, how many bytes they move, and how many full waits they force before another optimization is tried.
-
-## Deck runtime sync — build proof only
+The screenshot above proves visible, controllable cannery gameplay with the expected lighting, materials, Delsin, UI, Deck controller input, and 48 kHz stereo audio. Its SHA-256 is `b2bc55cbad16bec5f907c411a9362e14c6c7561def7a824e78d156b32fe3a23c`. A screenshot proves the scene rendered; it does not prove acceptable speed.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the draft runtime-sync branch preserves the Deck-specific multi-buffer Precise-readback path while adding the current reviewed GPU changes from this fork's `main` branch. Its RelWithDebInfo build passed.
-- **What it means:** the source now compiles as one combined Deck runtime candidate. [PR #23](https://github.com/deucebucket/shadPS4/pull/23) is still **DRAFT and not merged**.
-- **Why:** a compatibility sync keeps current GPU fixes and the known Deck readback behavior in the same candidate without treating the sync itself as an optimization.
-- **What the next test proves — Unknown:** a foreground Game Mode run must still show whether Second Son renders and behaves like the known-good baseline. No runtime or performance result exists yet because the active RPCS3/inFAMOUS 1 session must not be disturbed.
+- **What happened — Proven:** [PR #23](https://github.com/deucebucket/shadPS4/pull/23) merged the current fork GPU source into the Deck runtime, and [PR #24](https://github.com/deucebucket/shadPS4/pull/24) merged precise-readback measurement. A foreground descendant run reached correct controllable gameplay.
+- **What it means:** the emulator can now measure a major correctness cost while running the real scene. The current speed remains far below the playable target.
+- **Why:** a **precise GPU readback** makes host graphics data safely visible to the emulated PS4 CPU. One measured 128-request interval downloaded 14,513,536 bytes for only 1,024 guest-requested bytes—a 14,173.4× amplification—and spent 32.3% of wall time finishing that work.
+- **What the next test proves — Unknown:** [issue #25](https://github.com/deucebucket/shadPS4/issues/25) will measure sleep-queue bucket contention, hold time, wait time, and owner preemption. Lower CPU use alone is not success; the result must preserve or improve foreground FPS.
 
-Build evidence: branch merge commit [`c6ed49224da6b249f9a090975c0ddd1b6ff97c0c`](https://github.com/deucebucket/shadPS4/commit/c6ed49224da6b249f9a090975c0ddd1b6ff97c0c); `git diff --check` passed; 374,092,128-byte binary; SHA-256 `f0e9d71027e3c7257fc54e26c28770bd933c5e01257bb5977ab01805b34af4cc`. This proves build compatibility, **not** a performance win.
+## Current merged runtime and safe selection
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** PR #23 merged at [`2b7fe2825472553c8bae02dc6a402b11de88ddf7`](https://github.com/deucebucket/shadPS4/commit/2b7fe2825472553c8bae02dc6a402b11de88ddf7), preserving the multi-buffer Precise-readback path across its six-file, 68-insertion/22-deletion sync. PR #24 then merged the readback instrumentation at [`1fe67033b27281e9b82d847d1e67fdc33fb22a36`](https://github.com/deucebucket/shadPS4/commit/1fe67033b27281e9b82d847d1e67fdc33fb22a36).
+- **What it means:** `deck-second-son` now contains both changes, and foreground proof exists on their descendant. Issues [#22](https://github.com/deucebucket/shadPS4/issues/22) and [#21](https://github.com/deucebucket/shadPS4/issues/21) are closed.
+- **Why:** measurement separates time spent finishing GPU readbacks from guesses based only on total CPU/GPU use. The 512 KiB readback window remains the control because 4, 64, and 256 KiB did not improve median FPS.
+- **What the next test proves — Unknown:** [draft PR #26](https://github.com/deucebucket/shadPS4/pull/26) is only an A/B harness for sleep-queue locks. It is unmerged and must not be promoted unless a successor equals or beats the spin control without regressions.
+
+Safe selected state: readback window `512` KiB; sleep-queue lock `spin`; spin limit `256` (ignored in spin mode). No emulator is running. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
 - [Second Son Steam Deck Dev Log](Second-Son-Steam-Deck-Dev-Log) — chronological results, screenshots, benchmarks, rejected experiments, and next steps
 - [Milestone issue #4](https://github.com/deucebucket/shadPS4/issues/4) — overall Deck acceptance criteria
 - [Readback optimization issue #11](https://github.com/deucebucket/shadPS4/issues/11) — current performance bottleneck
-- [Runtime-sync issue #22](https://github.com/deucebucket/shadPS4/issues/22) — build and foreground acceptance gates
-- [Draft runtime-sync PR #23](https://github.com/deucebucket/shadPS4/pull/23) — unmerged Deck runtime candidate
+- [Sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — current measurement gate
+- [Draft sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — experimental harness, intentionally unmerged
 
 ## Snapshot
 
 | Area | State | Evidence |
 |---|---|---|
-| Rendering | Correct cannery gameplay is visible | [Baseline screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260820-foreground-gamescope-baseline.jpg) |
-| Performance | **5–6 FPS; not playable yet** | 6.22 mean / 5.48 median FPS over 599 samples |
+| Rendering | Correct cannery gameplay is visible on the merged runtime | [Current screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-pr4249-foreground.png) |
+| Performance | **6–8 FPS class; not playable yet** | 6.60 median in the 496-sample run; 7.50 median in the later spin-control checkpoint |
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
 | Memory safety | Buffer-cache LRU collection restored | [PR #6](https://github.com/deucebucket/shadPS4/pull/6) |
-| Main blocker | Precise readback synchronization | [Issue #11](https://github.com/deucebucket/shadPS4/issues/11) |
-| Source sync | Build passes; foreground behavior is untested; draft is not merged | [Issue #22](https://github.com/deucebucket/shadPS4/issues/22) / [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
+| Readback evidence | Instrumentation merged; smaller windows rejected | [PR #24](https://github.com/deucebucket/shadPS4/pull/24) |
+| Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
+| Active experiment | Sleep-queue A/B harness is draft and unmerged | [Issue #25](https://github.com/deucebucket/shadPS4/issues/25) / [PR #26](https://github.com/deucebucket/shadPS4/pull/26) |
 
 ## Next gates
 
-1. Keep draft PR #23 unmerged until the active foreground session can end safely.
-2. Run the candidate in foreground Game Mode against the same Second Son scene and retain screenshots and metrics.
-3. Compare the result with the 6.22 mean / 5.48 median FPS baseline under matched conditions.
-4. Merge only after correctness and regression gates pass, then instrument low-frequency readback counters before attempting another optimization.
+1. Keep the selected controls at 512 KiB readbacks and the original spin lock.
+2. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
+3. Re-test any successor against the same foreground spin-control checkpoint; do not treat lower CPU use as a speed win.
+4. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) draft and unmerged unless a measured successor clears the gameplay, rendering, audio, control, and stability gates.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened:** the fork has a working launch path, a protected known-good build, and one clearly measured performance blocker.
-- **What it means:** progress is now judged by repeatable foreground tests, not by whether the game merely opens.
-- **Why:** a change can make one frame look correct while making the game much slower, so screenshots and performance logs must be read together.
-- **What the next test proves:** the next accepted change must improve the same cannery scene without breaking its lighting, geometry, controls, or stability.
+- **What happened — Proven:** the fork now has merged readback counters, a protected 512 KiB/spin control, and recorded negative results for smaller readback windows and sleeping locks.
+- **What it means:** progress is judged by repeatable foreground gameplay, not by whether the game merely opens or whether CPU use drops.
+- **Why:** a change can make one frame look correct—or show a cooler CPU—while making gameplay slower, so screenshots, FPS, frame time, and work counters must be read together.
+- **What the next test proves — Unknown:** the next accepted change must improve the same cannery checkpoint without breaking its lighting, geometry, audio, controls, or stability.
