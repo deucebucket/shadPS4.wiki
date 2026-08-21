@@ -27,6 +27,8 @@
 - [Closed unmerged multi-site draft #54](https://github.com/deucebucket/shadPS4/pull/54)
 - [Rejected scoped readback barrier #55](https://github.com/deucebucket/shadPS4/issues/55)
 - [Closed unmerged scoped-barrier draft #56](https://github.com/deucebucket/shadPS4/pull/56)
+- [Completed write-discard coverage #57](https://github.com/deucebucket/shadPS4/issues/57)
+- [Merged write-discard probe PR #58](https://github.com/deucebucket/shadPS4/pull/58)
 
 ## Fork
 

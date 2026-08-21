@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**An exact-range Vulkan readback barrier reduced synchronized scope by 99.472845% but did not produce a repeatable speedup.** The C‑A‑A‑C average favored the candidate by 2.922022% median FPS, yet A2 returned to control-level pacing and candidate finish/wait totals worsened. [Issue #55](https://github.com/deucebucket/shadPS4/issues/55) is closed not planned and draft [PR #56](https://github.com/deucebucket/shadPS4/pull/56) is closed unmerged. The selector is restored to `0`. The game is still not playable.
+**A foreground write-discard probe proved that a broad readback bypass would be incorrect.** Across the premerge and exact-merge runs, only 6.477% and 6.977% of dirty requests were completely overwritten by the CPU; more than 93% still needed at least some old GPU data. [Issue #57](https://github.com/deucebucket/shadPS4/issues/57) is closed completed and [PR #58](https://github.com/deucebucket/shadPS4/pull/58) is merged as disabled, behavior-neutral diagnostic infrastructure. The probe is restored to `off`. The game is still not playable.
 
-![Scoped-barrier candidate in the correctly lit Fish Cannery](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-scoped-barrier-candidate-hud.png)
+![Exact-merge write-discard probe in the correctly lit Fish Cannery](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-hud.png)
 
-The screenshot above is 1,520,510 bytes with SHA-256 `b0d939bf32bf267467db338c960f3c39f9ee04c28f5695b904d3bbc06e0a3e4f`. It shows the candidate retained the same lit cannery, geometry, Delsin, HUD, and tutorial prompt as control. It is correctness proof, not evidence that the average gain replicated.
+The screenshot above is 1,471,365 bytes with SHA-256 `4e06ac3da10107ecafef59e8e9cabb52a25c07d139db2523d22d4f0419b4157b`. It proves the exact merged build reached the correctly lit cannery with Delsin and the HUD visible. Its instantaneous overlay and the short run's 29.79-FPS median are not performance evidence because the 481 samples include launch and menu time.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the candidate narrowed each precise-readback barrier from the whole backing buffer to the copied-range envelope. Scope fell from 100% to 0.527155% on average, but A1's higher FPS did not repeat in A2.
-- **What it means:** the mechanism was active and visually correct, yet it did not reliably make gameplay faster. The draft closed unmerged and the selector returned to the safe off value.
-- **Why:** a **Vulkan barrier** orders GPU memory work. Narrowing its byte range does not necessarily remove the GPU timeline wait. Candidate finish time rose 13.300994% and wait time rose 13.716292% despite the smaller scope.
-- **What the next test proves — Unknown:** further barrier work needs evidence about why the full timeline wait remains and must reproduce a benefit across both candidate runs before promotion.
+- **What happened — Proven:** the probe measured 987 valid premerge hits and 1,306 valid exact-merge hits at the dominant CPU-write site. Only about 6–7% of requests containing dirty GPU data were full overwrites.
+- **What it means:** skipping the GPU download for every write at this site would feed the game incomplete old data. The bypass is rejected; the disabled measuring tool is retained.
+- **Why:** **write discard** is safe only when a CPU write replaces every old byte the game will need. A partial overwrite must first preserve the untouched GPU-written bytes, which is what the expensive readback does.
+- **What the next test proves — Unknown:** a narrower experiment must identify specific request shapes that are always complete overwrites before any bypass is allowed to change behavior.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the scoped-barrier topic was pruned and safe source remains merged launcher commit [`b962c584cd54b3292e1059f8a4e4daac02c67661`](https://github.com/deucebucket/shadPS4/commit/b962c584cd54b3292e1059f8a4e4daac02c67661), with the experimental selector restored to `0`.
-- **What it means:** the rejected barrier mechanism is absent from the accepted build. The single-site `0x809b1dfe:256` readback window and evidence counters remain selected.
-- **Why:** promotion requires repeatability. A1 measured 9.054155 median FPS, but A2 fell to 8.632310—near the 8.59 FPS controls—while synchronization totals did not improve.
-- **What the next test proves — Unknown:** future work must explain the persistent finish/wait cost before another barrier implementation and must pass matched moving-gameplay replication.
+- **What happened — Proven:** merged source is now [`f1078580630c604dbdd5a6dd53302902a98a828c`](https://github.com/deucebucket/shadPS4/commit/f1078580630c604dbdd5a6dd53302902a98a828c). The write-discard probe merged disabled by default, and its profile was restored to `off` after the foreground runs.
+- **What it means:** normal readback behavior is unchanged. The accepted `0x809b1dfe:256` site window remains selected, while the new counter can be enabled only for a deliberate diagnostic run.
+- **Why:** the evidence rejected a general bypass, but keeping a behavior-neutral counter prevents the same unsafe guess from being repeated later.
+- **What the next test proves — Unknown:** future work can use the retained counter to isolate a genuinely complete-overwrite class, then test that narrower rule against exact foreground controls.
 
-Issue #55 completion snapshot: stable `deck-runtime` source was clean/synchronized at `b962c584cd54b3292e1059f8a4e4daac02c67661`, retaining its selected binary SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`; the scoped-barrier topic was pruned locally/remotely. `sync-clean` was rebuilt at accepted source with a 374,276,520-byte binary, SHA-256 `820bc149c13cdc676cb68ea8cc3fd23bc1bd315167c24d972f00d67c8ffa5576`. The scoped-barrier selector was `0`; readback statistics were `1`; the selected site profile was `0x809b1dfe:256`; workers were `0,1,6,7`; sleep-queue statistics were `0`; the GPU property was `auto`; and no emulator was running. Upstream remained fetch-only and untouched.
+Issue #57 completion snapshot: `sync-clean` was clean and detached at `f1078580630c604dbdd5a6dd53302902a98a828c`, with the exact 374,297,960-byte merged binary, SHA-256 `cdb488d77401598633e7a99987f724619bb454ff38c8b015ea22b9ccc52905ad`. Stable `deck-runtime` source was also clean/synchronized at `f1078580`, but deliberately retained its known-good 374,310,072-byte `b962c584` binary, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`, because that lightweight worktree did not have populated submodules for a safe relink. The diagnostic topic was pruned locally/remotely. The probe was `off`; readback statistics were `1`; the selected site profile was `0x809b1dfe:256`; the global window was `512` KiB; workers were `0,1,6,7`; sleep-queue statistics were `0`; the GPU property was restored to `auto`; and no emulator was running. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -63,6 +63,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Rejected counters-off performance issue #51](https://github.com/deucebucket/shadPS4/issues/51) / [merged launcher PR #52](https://github.com/deucebucket/shadPS4/pull/52) — no speedup; retained validated profile resolution
 - [Rejected second-site issue #53](https://github.com/deucebucket/shadPS4/issues/53) / [closed unmerged draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) — correct multi-site mechanism, but no measurable benefit
 - [Rejected scoped-barrier issue #55](https://github.com/deucebucket/shadPS4/issues/55) / [closed unmerged draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) — 99.47% smaller scope, but no repeatable gameplay win
+- [Completed write-discard coverage issue #57](https://github.com/deucebucket/shadPS4/issues/57) / [merged diagnostic PR #58](https://github.com/deucebucket/shadPS4/pull/58) — broad bypass rejected; disabled behavior-neutral probe retained
 
 ## Snapshot
 
@@ -92,6 +93,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Readback statistics profile | Launcher fix merged; counters-off performance promotion rejected after identical 8.594 median FPS | [Issue #51 result](https://github.com/deucebucket/shadPS4/issues/51#issuecomment-5375667626) / [PR #52](https://github.com/deucebucket/shadPS4/pull/52) |
 | Second caller-specific window | Rejected: +0.027681% median FPS, −0.027699% frame time; finish cost +52.716159% | [Issue #53 result](https://github.com/deucebucket/shadPS4/issues/53#issuecomment-5376029891) / [closed draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) |
 | Exact-range readback barrier | Rejected: scope −99.472845%, but candidate finish +13.300994% and the FPS gain did not replicate | [PR #56 result](https://github.com/deucebucket/shadPS4/pull/56#issuecomment-5376228856) |
+| Write-discard eligibility | Broad bypass rejected: only 6.477% premerge / 6.977% exact-merge dirty requests were full overwrites | [Issue #57](https://github.com/deucebucket/shadPS4/issues/57) / [PR #58](https://github.com/deucebucket/shadPS4/pull/58) |
 
 ## Next gates
 
@@ -104,12 +106,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 7. Keep `readback-stats.txt=1` for development evidence. The validated off switch remains available, but do not call it a performance profile without a new comparable A/B that improves more than noise.
 8. Do not restore the rejected `0xb49827:256` second-site rule. Any multi-site successor needs a causal target and repeatable foreground benefit before code retention.
 9. Keep the scoped-barrier selector at `0`. Before revisiting, instrument why finish/wait cost remains after scope reduction and require both candidate runs to beat the matched controls.
+10. Keep the write-discard probe `off` during normal play. Do not implement a broad bypass: more than 93% of dirty requests still needed old GPU data. A future candidate must first prove a narrowly identifiable class of complete overwrites.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** launcher configuration remains correct, while counters-off, a second caller window, and now exact-range barriers all failed their promotion rules.
-- **What it means:** keep counters on, the scoped-barrier selector off, and only the accepted `0x809b1dfe:256` site. The measured approximately 9–10 FPS class remains not playable.
-- **Why:** making a synchronized byte range smaller is not enough when the expensive timeline wait remains. A correct mechanism must also improve repeated foreground frame cost.
-- **What the next test proves — Unknown:** broader gameplay must validate the accepted single site; barrier work first needs a causal explanation for finish/wait time rather than another blind range change.
+- **What happened — Proven:** launcher configuration remains correct, several performance candidates failed their promotion rules, and the new write-discard probe ruled out a broad bypass while preserving normal behavior.
+- **What it means:** keep the probe and scoped-barrier selector off, keep counters on for development evidence, and retain only the accepted `0x809b1dfe:256` site window. The measured approximately 9–10 FPS class remains not playable.
+- **Why:** most CPU writes at the selected site modify only part of the dirty data, so old GPU bytes must still be preserved. Skipping those downloads would trade speed for corruption.
+- **What the next test proves — Unknown:** broader gameplay must validate the accepted site, while any discard work must first isolate a repeatably complete-overwrite request shape before behavior changes.

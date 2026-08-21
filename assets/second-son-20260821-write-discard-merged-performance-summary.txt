@@ -1,0 +1,20 @@
+MangoHud performance summary
+Raw non-FPS units are preserved exactly as recorded by MangoHud.
+
+log: shadps4_2026-08-21_18-17-21.csv
+samples: 481
+fps: mean=35.95, median=29.79, 1% low=2.29, 0.1% low=0.91, min=0.91, max=314.73
+frametime: mean=73.92, median=33.57, p95=130.42, p99=437.21, max=1100.71
+cpu_load: mean=46.07, median=45.37, p95=58.15, max=73.77
+gpu_load: mean=27.27, median=36.00, p95=43.00, max=44.00
+cpu_temp: mean=64.30, median=67.00, p95=70.00, max=71.00
+gpu_temp: mean=57.06, median=59.00, p95=63.00, max=63.00
+gpu_core_clock: mean=1600.00, median=1600.00, p95=1600.00, max=1600.00
+gpu_mem_clock: mean=800.00, median=800.00, p95=800.00, max=800.00
+gpu_vram_used: mean=0.55, median=0.60, p95=0.76, max=0.96
+gpu_power: mean=2.33, median=3.00, p95=3.00, max=4.00
+ram_used: mean=8.10, median=9.24, p95=9.49, max=9.50
+swap_used: mean=1.49, median=1.49, p95=1.49, max=1.49
+process_rss: mean=0.00, median=0.00, p95=0.00, max=0.00
+elapsed: mean=24130393189.92, median=24129857730.00, p95=45760378976.00, max=48163024105.00
+other columns: cpu_mhz, cpu_power

@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. An exact-range Vulkan readback barrier cut synchronized scope by 99.472845%, but its apparent average FPS gain did not replicate and synchronization totals worsened.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. A new foreground diagnostic measured whether writes at the dominant readback site completely replace dirty GPU data. Only about 6–7% of dirty requests qualified, so a broad write-discard bypass would be incorrect.
 
-The game is still **not playable**. Issue #55 is closed not planned and draft PR #56 is closed unmerged. The scoped-barrier selector is restored to `0`, accepted source is restored, and the existing single-site profile remains selected.
+The game is still **not playable**. Issue #57 is closed completed and PR #58 is merged at `f1078580`. Only the disabled, behavior-neutral probe was retained; no readback bypass was added. The probe profile is restored to `off`, and the existing single-site profile remains selected.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the candidate narrowed buffer barriers to the copied-range envelope. A1 improved, A2 returned near control, and candidate finish/wait/wall totals were worse on average.
-- **What it means:** the mechanism is real and correct, but it is not a repeatable performance improvement. It remains only in the closed draft history.
-- **Why:** a **Vulkan barrier** orders GPU memory access. Even a tiny byte range can still wait for the same timeline point; scope fell to about 0.53% without reducing the expensive wait.
-- **What the next test proves — Unknown:** a future design must identify why finish/wait cost persists and reproduce an improvement in both candidate legs—not rely on one strong run.
+- **What happened — Proven:** the exact-site probe observed 987 valid premerge hits and 1,306 valid exact-merge hits. Only 6.477% and 6.977% of requests containing dirty data were complete CPU overwrites.
+- **What it means:** more than 93% of dirty requests still need at least part of the old GPU-produced data. A general “skip the download when this write happens” rule would be unsafe.
+- **Why:** a **write discard** can avoid preserving old contents only when the incoming CPU write replaces all bytes that matter. Partial writes still require a readback to retain the untouched dirty bytes.
+- **What the next test proves — Unknown:** any future bypass must first identify a narrower, repeatably complete-overwrite request shape. The retained probe can measure that without changing normal behavior.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1866,6 +1866,94 @@ Whole-run medians were 9.98, 9.99, 9.99, and 9.99 FPS for C1, A1, A2, and C2. Th
 
 Decision: **do not retain exact-range barriers. Preserve the full-barrier control until a new design explains and reduces finish/wait cost reproducibly.**
 
+## Write-discard coverage measured; broad bypass rejected — issue #57 / merged PR #58 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a disabled-by-default probe measured writes at exact fault PC `0x809b1dfe` without changing the normal readback. The premerge run found 25 complete overwrites among 386 dirty requests; the exact merged run found 36 among 516.
+- **What it means:** a broad shortcut is unsafe. In both runs, more than 93% of requests with dirty GPU data still needed at least one old byte preserved.
+- **Why:** **dirty GPU data** means the graphics processor has newer bytes than the CPU-side copy. A **write discard** is safe only when the incoming CPU write replaces the entire dirty portion; otherwise skipping the download loses untouched data.
+- **What the next test proves — Unknown:** keep normal behavior and use the retained counter to look for a narrower request shape that is always a full overwrite. Only that specific class could justify a future bypass A/B.
+
+### Engineering state and mechanism
+
+- [Issue #57](https://github.com/deucebucket/shadPS4/issues/57): closed completed
+- [PR #58](https://github.com/deucebucket/shadPS4/pull/58): merged into `deck-second-son` at [`f1078580630c604dbdd5a6dd53302902a98a828c`](https://github.com/deucebucket/shadPS4/commit/f1078580630c604dbdd5a6dd53302902a98a828c)
+- PR head: `dd90ad87bdb1e90a5e7e07dd8d58ba5b1f9f8273`; diagnostic source commit tested premerge: `c72df5496c1be399b1a67bdf604004eb3d4acb1f`
+- Final diff: 8 files, 260 insertions, 4 deletions
+- Selector: exact hexadecimal fault PC, disabled by default and fail-closed on invalid input
+- Accounting: direction, count, overflow, and fault containment are checked; aggregation occurs on `shadPS4:GpuComm` before normal dirty-range subtraction
+- Runtime effect: **none when disabled, and measurement only when enabled**. No readback, synchronization, or write-discard bypass behavior was added.
+
+The probe compares the CPU write span against the GPU-dirty byte ranges involved in that request. A “full request” means the CPU write covers every dirty byte that would otherwise need preservation. A “zero-dirty request” has no newer GPU bytes to preserve and therefore is not part of the dirty-request eligibility denominator.
+
+### Foreground correctness proof
+
+Premerge run `20260821-181151-fork` used the exact 374,297,968-byte binary with SHA-256 `fb39d966622c9daa8fe33373911dec7c50d6f4ae6c5c0d202d20d412b1d4ca56`.
+
+![Premerge write-discard probe, clean foreground capture](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-clean.png)
+
+![Premerge write-discard probe, foreground HUD capture](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-hud.png)
+
+Exact-merge run `20260821-181714-fork` used the 374,297,960-byte `f1078580` binary with SHA-256 `cdb488d77401598633e7a99987f724619bb454ff38c8b015ea22b9ccc52905ad`.
+
+![Exact-merge write-discard probe, clean foreground capture](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-clean.png)
+
+![Exact-merge write-discard probe, foreground HUD capture](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-hud.png)
+
+Both foreground Steam/Gamescope runs showed the correctly lit Fish Cannery, Delsin, geometry, the objective, and HUD; both opened the main output as float32le stereo at 48 kHz and exited `0`. These images prove rendering and foreground reachability, not speed.
+
+### Exact coverage result
+
+| Measure | Premerge `20260821-181151-fork` | Exact merge `20260821-181714-fork` |
+|---|---:|---:|
+| Complete counter intervals | 43 | 22 |
+| Probe hits | 987 | 1,306 |
+| Valid contexts | 987 / 987 | 1,306 / 1,306 |
+| Zero-dirty requests | 601 | 790 |
+| Requests with dirty bytes | 386 | 516 |
+| Fully covered dirty requests | 25 / 386 (**6.477%**) | 36 / 516 (**6.977%**) |
+| Covered / dirty bytes | 50,756 / 833,020 (**6.093%**) | 68,960 / 1,108,866 (**6.219%**) |
+
+The two foreground runs agree: full-overwrite eligibility is a small minority. A broad bypass would incorrectly discard old GPU data for more than 93% of dirty requests at this site.
+
+### Performance context—not an A/B result
+
+| Run | MangoHud samples | Median FPS | Median frame time | Interpretation |
+|---|---:|---:|---:|---|
+| Premerge | 1,381 | 7.50 | 133.37 ms | Measurement-only probe validation; no matched control |
+| Exact merge | 481 | 29.79 | 33.57 ms | Launch/menu polluted; invalid as a gameplay-performance claim |
+
+The exact-merge run is short and mixes launch/menu frames with gameplay. Neither the 29.79 median nor either screenshot's instantaneous overlay is a speed result. PR #58 retained a measuring tool, not a performance optimization.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Premerge clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-clean.png) | 3,299,280 bytes | `a74c7bc5614708e5e613adacc73dc371513c7b8d92c24f09a95a574c2fb146e6` |
+| [Premerge HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-hud.png) | 1,520,639 bytes | `79c9e5932c9f1d15f2f570812c52b33f702edf53df55fedac4b50dc6b2730e21` |
+| [Premerge performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-performance-summary.txt) | 1,068 bytes | `3fd24dddeec9f32c3337cee2ea41b63c43697701bcd9426c1b3a1f2673b3929b` |
+| [Premerge system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-system.txt) | 5,690 bytes | `db0bedf75f5e532831ad144782262043218a4c56b402ca7f93458ee40c6029a7` |
+| [Premerge compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-premerge-console.log.gz) | 17,574 bytes | `87831f5231a90d1e3c9d02d896ca10e93770619a8ee10971b19f3cd0e1d32024` |
+| [Exact-merge clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-clean.png) | 3,194,929 bytes | `2b7ed578b427f3e7b1a06ed1b957f631852fa07a5d2ea48d203360043c5f8575` |
+| [Exact-merge HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-hud.png) | 1,471,365 bytes | `4e06ac3da10107ecafef59e8e9cabb52a25c07d139db2523d22d4f0419b4157b` |
+| [Exact-merge performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-performance-summary.txt) | 1,064 bytes | `0f5050897255031bee1524f9b5c8becd711fc6ac8a7e02e11fc8e511f9cfc831` |
+| [Exact-merge system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-system.txt) | 5,621 bytes | `22848283ba38b10fde432fb085d8f75d218c37826fd8a8eaf03f1d83bacd5e1b` |
+| [Exact-merge compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-merged-console.log.gz) | 15,128 bytes | `b5f71018770a2d932524f15858dbef0468896ab5006a34ca0933e94cc6ecfbf0` |
+| [Focused coverage and decision record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-write-discard-coverage-summary.txt) | 2,443 bytes | `10cbf812c518f6b37abe38f54ed259661687a0effbf8dd3b2fc370db9280204b` |
+
+### Decision and completion snapshot
+
+- Broad write-discard bypass: **rejected**; it was never implemented.
+- Behavior-neutral probe: merged, disabled by default, and profile restored to `off` after testing.
+- [Issue #57](https://github.com/deucebucket/shadPS4/issues/57): closed completed; [PR #58](https://github.com/deucebucket/shadPS4/pull/58): merged; topic pruned locally/remotely.
+- `sync-clean`: clean and detached at `f1078580630c604dbdd5a6dd53302902a98a828c` at completion, with the exact merged binary above.
+- Stable `deck-runtime`: source clean/synchronized at `f1078580`, intentionally retaining the known-good 374,310,072-byte `b962c584` binary, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`, because the lightweight worktree lacked populated submodules for a safe relink.
+- Selected normal profile: probe `off`; exact-site window `0x809b1dfe:256`; global window `512` KiB; readback statistics `1`; sleep-queue statistics `0`; workers `0,1,6,7`.
+- Completion runtime: GPU restored to `auto`; no emulator running.
+
+Decision: **keep the diagnostic, reject the general shortcut, and require a proven full-overwrite subset before any behavior-changing experiment.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -1912,6 +2000,7 @@ Decision: **do not retain exact-range barriers. Preserve the full-barrier contro
 - [Issue #51](https://github.com/deucebucket/shadPS4/issues/51) closed not planned after a valid counters-on/off pair measured identical 8.594 median FPS; [PR #52](https://github.com/deucebucket/shadPS4/pull/52) kept and merged the independently useful validated launcher-profile fix at `b962c584cd54b3292e1059f8a4e4daac02c67661`.
 - [Issue #53](https://github.com/deucebucket/shadPS4/issues/53) closed not planned and [draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) closed unmerged after the second-site 256 KiB candidate passed correctness but changed median FPS by only +0.027681% across the C‑A‑A‑C average.
 - [Issue #55](https://github.com/deucebucket/shadPS4/issues/55) closed not planned and [draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) closed unmerged after exact-range barriers cut scope 99.472845% but failed to reproduce the A1 FPS gain and worsened finish/wait totals.
+- [Issue #57](https://github.com/deucebucket/shadPS4/issues/57) closed completed and [PR #58](https://github.com/deucebucket/shadPS4/pull/58) merged disabled, behavior-neutral write-discard coverage counters at `f1078580630c604dbdd5a6dd53302902a98a828c`; two foreground runs showed only about 6–7% full dirty-request coverage, rejecting a broad bypass.
 
 ## Current work map
 
@@ -1961,6 +2050,8 @@ Decision: **do not retain exact-range barriers. Preserve the full-barrier contro
 | [Multi-site draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) | Closed; unmerged | Second rule rejected and topic pruned; safe single-site profile restored |
 | [Scoped-barrier issue #55](https://github.com/deucebucket/shadPS4/issues/55) | Closed; not planned | Mechanism active; benefit failed replication |
 | [Scoped-barrier draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) | Closed; unmerged | Exact-range barrier rejected; selector restored `0` |
+| [Write-discard coverage issue #57](https://github.com/deucebucket/shadPS4/issues/57) | Closed; completed | Broad bypass rejected after only 6.477% / 6.977% full dirty-request coverage |
+| [Write-discard probe PR #58](https://github.com/deucebucket/shadPS4/pull/58) | Merged | Disabled behavior-neutral diagnostic retained; no bypass or synchronization change |
 
 ### RR — Really Readable rundown
 
@@ -1977,10 +2068,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** profile routing works, but counters-off, a second caller window, and exact-range barriers all failed their promotion rules. The latest barrier candidate reduced scope without reducing synchronization cost.
-- **What it means:** counters stay on, the scoped-barrier selector stays `0`, and only the accepted `0x809b1dfe:256` site remains selected. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** smaller barrier bytes do not remove the GPU timeline dependency. A1 improved, A2 did not, and average finish/wait time increased.
-- **What the next test proves — Unknown:** instrumentation must identify what retains the wait before another barrier design; broader moving gameplay still must validate the accepted site.
+- **What happened — Proven:** profile routing works, several speed ideas failed their promotion rules, and the write-discard probe now proves a broad skip is unsafe: over 93% of dirty requests need some old GPU data.
+- **What it means:** counters stay on for development evidence, the write-discard probe and scoped-barrier selector stay off, and only the accepted `0x809b1dfe:256` site window remains selected. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** a partial CPU write cannot replace untouched dirty GPU bytes. Skipping the readback without exact full coverage would corrupt data rather than optimize it.
+- **What the next test proves — Unknown:** the retained probe can search for a truly complete-overwrite request class; broader moving gameplay still must validate the accepted site.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -1991,6 +2082,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 7. Keep `readback-stats.txt=1` for development evidence. The validated off switch remains available for controlled diagnostics, but the current A/B rejects it as a performance profile.
 8. Do not restore `0xb49827:256` or the closed multi-site draft. Any successor must isolate a stronger causal target and show repeatable matched foreground improvement.
 9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
+10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
 
 ## How to reproduce benchmarks
 

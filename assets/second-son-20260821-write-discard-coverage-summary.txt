@@ -1,0 +1,55 @@
+inFAMOUS Second Son write-discard coverage result
+Date: 2026-08-21
+Repository: deucebucket/shadPS4
+Issue: https://github.com/deucebucket/shadPS4/issues/57 (CLOSED / COMPLETED)
+PR: https://github.com/deucebucket/shadPS4/pull/58 (MERGED)
+Merge: f1078580630c604dbdd5a6dd53302902a98a828c
+PR head: dd90ad87bdb1e90a5e7e07dd8d58ba5b1f9f8273
+
+Method
+- Disabled-by-default, behavior-neutral probe at exact fault PC 0x809b1dfe.
+- The probe measures whether the CPU write fully covers every dirty byte that would otherwise be downloaded from the GPU.
+- The probe does not bypass, reorder, or otherwise change readback behavior.
+
+Premerge foreground run
+- Run: 20260821-181151-fork
+- Diagnostic source: c72df5496c1be399b1a67bdf604004eb3d4acb1f
+- PR head: dd90ad87bdb1e90a5e7e07dd8d58ba5b1f9f8273
+- Binary: 374297968 bytes
+- Binary SHA-256: fb39d966622c9daa8fe33373911dec7c50d6f4ae6c5c0d202d20d412b1d4ca56
+- Counter intervals: 43
+- Probe hits / valid contexts: 987 / 987
+- Zero-dirty requests: 601
+- Requests with dirty bytes: 386
+- Fully covered dirty requests: 25 / 386 = 6.477%
+- Covered / dirty bytes: 50756 / 833020 = 6.093%
+- MangoHud samples: 1381
+- Median FPS / frame time: 7.50 / 133.37 ms
+- Visual: correctly lit Fish Cannery, Delsin, objective and HUD
+- Audio: float32le stereo main output at 48000 Hz
+- Exit: 0
+- Interpretation: measurement-only foreground validation; this was not an A/B performance test.
+
+Exact merged foreground run
+- Run: 20260821-181714-fork
+- Merge: f1078580630c604dbdd5a6dd53302902a98a828c
+- Binary: 374297960 bytes
+- Binary SHA-256: cdb488d77401598633e7a99987f724619bb454ff38c8b015ea22b9ccc52905ad
+- Counter intervals: 22
+- Probe hits / valid contexts: 1306 / 1306
+- Zero-dirty requests: 790
+- Requests with dirty bytes: 516
+- Fully covered dirty requests: 36 / 516 = 6.977%
+- Covered / dirty bytes: 68960 / 1108866 = 6.219%
+- MangoHud samples: 481
+- Recorded median FPS: 29.79
+- Visual: correctly lit Fish Cannery, Delsin and HUD
+- Audio: float32le stereo main output at 48000 Hz
+- Exit: 0
+- Interpretation: the short run includes launch/menu samples, so 29.79 FPS is invalid as a gameplay-performance claim.
+
+Decision
+- Reject a broad write-discard bypass at this site.
+- More than 93% of dirty requests in each run still required at least some old GPU data.
+- Retain only the disabled, behavior-neutral diagnostic so future ideas can be measured instead of guessed.
+- Probe profile restored to off after completion.
