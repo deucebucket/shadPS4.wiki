@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The Deck branch now includes upstream's one-line controller-combo bounds fix and is zero commits behind upstream, while preserving its fork-only Deck work.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. A standalone Vulkan program now proves that aligned host memory can be imported coherently on the Deck with the full buffer-cache usage flags, but the compatible allocation is cached system memory rather than device-local GPU memory.
 
-The game is still **not playable**. Issue #59 is closed completed and PR #60 is merged at `5be49148`. The foreground run proved controller registration, motion sensors, rendering, stereo audio, and clean exit after the source sync; its 10.00-FPS median is smoke context, not a performance result.
+The game is still **not playable**. Issue #61 is closed completed and PR #62 is merged at `96632f68`. The probe has no emulator hook and consumes no game data, so its result is a technical coherence pass—not a game or FPS result.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the branch moved from 65 fork-only / 1 behind to 68 fork-only / 0 behind by merging upstream commit `500f4137` through owned-fork merge `5be491485d758403268c0391a7109942fd313c76`.
-- **What it means:** the current upstream input-safety correction is present without discarding the Deck-specific work.
-- **Why:** the fixed path used `keys[3]` for a three-element array. Indexes start at zero, so the last valid position is `keys[2]`; using `3` reads or writes outside the array.
-- **What the next test proves — Unknown:** broader controller-combination coverage can extend the smoke proof. This merge itself is a correctness sync and must not be credited as an FPS improvement.
+- **What happened — Proven:** at least seven validation-enabled invocations passed all 700 CPU-to-GPU-to-independent-readback iterations and all 700 GPU-fill-to-original-host iterations without a validation message.
+- **What it means:** Deck RADV supports coherent imported host buffers for the required Vulkan uses. This establishes feasibility in a tiny controlled program only.
+- **Why:** the compatible memory type is host-visible, coherent, and cached, but not device-local. The GPU may access that system memory more slowly than its preferred memory, so importing every buffer could regress performance.
+- **What the next test proves — Unknown:** a separate selective benchmark must identify a narrow buffer class and compare it against the current path before any runtime integration.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2000,6 +2000,63 @@ The 642-sample MangoHud summary recorded 10.00 median FPS and 100.04 ms median f
 
 Decision: **retain the upstream bounds fix as a source-safety update; do not interpret its smoke-run metrics as a performance improvement.**
 
+## External host-memory coherence probe passed — issue #61 / merged PR #62 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a standalone test imported a 64 KiB aligned CPU allocation into Vulkan and verified data in both directions. At least seven validation-enabled invocations completed 700 of 700 CPU-write → GPU-copy → independent-readback iterations and 700 of 700 GPU-fill → original-host iterations without a validation message.
+- **What it means:** direct host-memory import is technically coherent on this Steam Deck for the buffer uses shadPS4 needs. It is a capability pass, not proof that the emulator or game becomes faster.
+- **Why:** **host memory** is normal system RAM visible to the CPU; **device-local memory** is the GPU's preferred memory. The only compatible imported type is cached system RAM, so moving every graphics buffer there could make GPU access slower even if it avoids some copying.
+- **What the next test proves — Unknown:** a separate, selective benchmark must choose a narrow buffer class and measure GPU cost, copy/readback savings, and foreground frame pacing before runtime code is considered.
+
+### Strict scope
+
+- [Issue #61](https://github.com/deucebucket/shadPS4/issues/61): closed completed
+- [PR #62](https://github.com/deucebucket/shadPS4/pull/62): merged into `deck-second-son` at [`96632f689138dad3684e0012c2397df0bc6055ae`](https://github.com/deucebucket/shadPS4/commit/96632f689138dad3684e0012c2397df0bc6055ae)
+- Feature commit: `ccb3f315d343db5055e4c75a3a03b971cd6ee4bd`
+- Final PR diff: 3 files, 569 insertions, 0 deletions
+- Topic: pruned locally and remotely
+- Inputs: synthetic patterns only; no emulator process, runtime hook, game data, or title-specific asset
+
+This probe asks Vulkan whether an already allocated, properly aligned host pointer can back a buffer. It then writes a distinct pattern from the CPU, copies that buffer on the GPU into an independent readback allocation, verifies every 32-bit word, fills the imported buffer from the GPU, and verifies the original host pointer. Explicit barriers and fence completion make the direction of ownership visible and testable.
+
+### Exact Deck capability result
+
+| Property | Result | Plain-language meaning |
+|---|---:|---|
+| GPU / driver | AMD Custom GPU 0932 / RADV VANGOGH | Steam Deck graphics device and Mesa Vulkan driver |
+| Extension | `VK_EXT_external_memory_host` available | Vulkan permits importing a host pointer |
+| Minimum host-pointer alignment | 4,096 bytes | Imported addresses must start on a 4 KiB boundary |
+| Full buffer-cache usage | `0x1f3` | Transfer, uniform, index, vertex, indirect, and storage uses were requested together |
+| External feature / compatible handle | `0x4` / `0x80` | Import is supported for a host allocation handle |
+| Buffer requirement / allocation | 65,536 / 65,536 bytes | The full 64 KiB test allocation was accepted |
+| Pointer / buffer type bits | `0x20` / `0x7ad` | Each side advertises allowable memory types |
+| Compatible intersection | `0x20` | Both agree on one memory-type bit |
+| Selected memory type | type 5, flags `0xE` | `HOST_VISIBLE | HOST_COHERENT | HOST_CACHED` |
+| Device-local? | **No** | The imported allocation remains cached system memory |
+
+The decision set's warm 100-iteration invocations completed in 9.556–14.380 ms. An exact merged-source rebuild produced the same 34,832-byte binary and a final validation-enabled verification completed in 8.963 ms. These tiny synthetic timings verify repeatability; neither range is a game benchmark.
+
+### Published exact merged artifact
+
+The exact merged-source probe was rebuilt with `deck_tools/build_external_host_probe.sh` from `96632f689138dad3684e0012c2397df0bc6055ae`. Its byte identity matched the pre-format result.
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Exact merged probe binary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/shadps4-96632f68-external-host-probe) | 34,832 bytes | `235458d6d4c55b7877628e1a95aec68a0c6e7f63100e47723c4574fe368b271d` |
+| [Exact validation-enabled output](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/shadps4-96632f68-external-host-probe-output.txt) | 582 bytes | `9bb6aadc1a339cea2175481c37e34716b8ee2d618aaed456af2a024b90f19bea` |
+
+### Decision and completion snapshot
+
+- Technical coherence: **passed**.
+- Direct migration of all BufferCache allocations: **not authorized and not implemented**; the memory is not device-local.
+- Runtime integration: gated on a new, selective synthetic and foreground benchmark.
+- Source: both worktrees clean/synchronized at `96632f689138dad3684e0012c2397df0bc6055ae`; fork 70 commits ahead / 0 behind upstream at completion.
+- Stable emulator binary: intentionally remains the known-good 374,310,072-byte `b962c584` build, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`.
+- Runtime: write-discard profile `off`; no emulator running; GPU restored to `auto`.
+
+Decision: **retain the standalone probe as reproducible capability evidence. Do not infer an FPS improvement or move the full buffer cache; design a separate selective benchmark first.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2048,6 +2105,7 @@ Decision: **retain the upstream bounds fix as a source-safety update; do not int
 - [Issue #55](https://github.com/deucebucket/shadPS4/issues/55) closed not planned and [draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) closed unmerged after exact-range barriers cut scope 99.472845% but failed to reproduce the A1 FPS gain and worsened finish/wait totals.
 - [Issue #57](https://github.com/deucebucket/shadPS4/issues/57) closed completed and [PR #58](https://github.com/deucebucket/shadPS4/pull/58) merged disabled, behavior-neutral write-discard coverage counters at `f1078580630c604dbdd5a6dd53302902a98a828c`; two foreground runs showed only about 6–7% full dirty-request coverage, rejecting a broad bypass.
 - [Issue #59](https://github.com/deucebucket/shadPS4/issues/59) closed completed and [PR #60](https://github.com/deucebucket/shadPS4/pull/60) merged upstream's controller-combo bounds fix at `5be491485d758403268c0391a7109942fd313c76`; the owned Deck branch moved from one commit behind to zero behind and passed foreground controller/render/audio smoke.
+- [Issue #61](https://github.com/deucebucket/shadPS4/issues/61) closed completed and [PR #62](https://github.com/deucebucket/shadPS4/pull/62) merged the standalone external-host-memory probe at `96632f689138dad3684e0012c2397df0bc6055ae`; 700/700 checks passed in each direction, but the compatible type is cached system memory rather than device-local memory.
 
 ## Current work map
 
@@ -2101,6 +2159,8 @@ Decision: **retain the upstream bounds fix as a source-safety update; do not int
 | [Write-discard probe PR #58](https://github.com/deucebucket/shadPS4/pull/58) | Merged | Disabled behavior-neutral diagnostic retained; no bypass or synchronization change |
 | [Upstream input-sync issue #59](https://github.com/deucebucket/shadPS4/issues/59) | Closed; completed | Three-element combo path now uses valid `keys[2]`; foreground smoke passed |
 | [Upstream input-sync PR #60](https://github.com/deucebucket/shadPS4/pull/60) | Merged | Conflict-free ancestry sync; final fork graph 68 ahead / 0 behind |
+| [External host-memory issue #61](https://github.com/deucebucket/shadPS4/issues/61) | Closed; completed | Synthetic coherence gate passed; selective runtime benchmark still required |
+| [External host-memory probe PR #62](https://github.com/deucebucket/shadPS4/pull/62) | Merged | Standalone diagnostic only; no emulator hook, game data, or runtime change |
 
 ### RR — Really Readable rundown
 
@@ -2117,10 +2177,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** profile routing works, the write-discard probe rejected an unsafe broad skip, and the current upstream controller bounds fix is now in the owned Deck branch with zero upstream commits missing.
-- **What it means:** counters stay on for development evidence, the write-discard probe and scoped-barrier selector stay off, and only the accepted `0x809b1dfe:256` site window remains selected. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** source correctness and performance are separate. The input fix prevents an out-of-bounds access, while the readback measurements still identify the GPU synchronization bottleneck.
-- **What the next test proves — Unknown:** the retained probe can search for a truly complete-overwrite request class; broader moving gameplay still must validate the accepted site and controller coverage.
+- **What happened — Proven:** profile routing works, unsafe broad skips remain rejected, and the standalone external-host-memory probe passed coherence without touching emulator runtime.
+- **What it means:** counters stay on for development evidence, diagnostic selectors stay off during normal use, and the external-host result remains research only. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** the compatible imported memory is cached system RAM, not device-local GPU memory. Coherence alone cannot show whether eliminating a copy outweighs slower GPU access.
+- **What the next test proves — Unknown:** a selective benchmark must isolate one buffer class and measure both sides of that tradeoff before integration; broader gameplay still must validate the accepted readback site.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2133,6 +2193,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
 10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
 11. Keep upstream fetch-only and route reviewed syncs through `deucebucket/shadPS4`. Source is currently zero commits behind; future ancestry changes need the same build and foreground correctness gate, separate from performance claims.
+12. Keep external-host import out of BufferCache runtime until a separate selective benchmark identifies a narrow candidate and measures GPU execution, copy/readback cost, correctness, and foreground pacing. Do not infer game performance from the synthetic 64 KiB probe.
 
 ## How to reproduce benchmarks
 

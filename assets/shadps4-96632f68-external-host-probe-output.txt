@@ -1,0 +1,9 @@
+gpu=AMD Custom GPU 0932 (RADV VANGOGH)
+extension=VK_EXT_external_memory_host available=1
+min_imported_host_pointer_alignment=4096
+buffer_usage=0x1f3 external_features=0x4 compatible_handles=0x80 importable=1
+buffer_requirement_size=65536 buffer_requirement_alignment=16 host_allocation_size=65536 host_pointer_alignment=4096
+pointer_memory_type_bits=0x20 buffer_memory_type_bits=0x7ad compatible_memory_type_bits=0x20
+imported_memory_type=5 imported_memory_flags=0xe
+iterations=100 cpu_to_gpu_to_readback=pass gpu_to_imported_host=pass elapsed_ms=8.963 average_ms=0.090
+result=pass

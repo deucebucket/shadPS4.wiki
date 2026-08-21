@@ -31,6 +31,8 @@
 - [Merged write-discard probe PR #58](https://github.com/deucebucket/shadPS4/pull/58)
 - [Completed upstream input sync #59](https://github.com/deucebucket/shadPS4/issues/59)
 - [Merged upstream input sync PR #60](https://github.com/deucebucket/shadPS4/pull/60)
+- [Completed external host-memory probe #61](https://github.com/deucebucket/shadPS4/issues/61)
+- [Merged external host-memory probe PR #62](https://github.com/deucebucket/shadPS4/pull/62)
 
 ## Fork
 
