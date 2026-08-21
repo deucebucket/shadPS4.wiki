@@ -8,7 +8,7 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on the current merged `deck-second-son` branch. It is still not playable.** The exact postmerge run with the dedicated SteamOS-managed `high` GPU profile reached **8.57 FPS median / 116.69 ms median frame time**. This is a real improvement over the matched `auto` profile, but 8.57 FPS is still far below the beautiful, playable target.
+**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on the current merged `deck-second-son` branch. It is still not playable.** The exact postmerge run with the dedicated SteamOS-managed `high` GPU profile reached **8.57 FPS median / 116.69 ms median frame time**; a later matched CPU-governor A/B reached 9.97 versus 9.96 FPS at its checkpoint. This remains an 8–10 FPS diagnostic result, far below the beautiful, playable target.
 
 ![Current merged high-profile foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-gpu-high-postmerge.png)
 
@@ -30,7 +30,7 @@ The screenshot above proves visible cannery gameplay with Delsin, correct lighti
 - **Why:** the guard uses the supported user-session SteamOS Manager `GpuPerformanceLevel` D-Bus property. It does not write sysfs, install a udev rule, require root, alter TDP or voltage, force a manual clock, or change the CPU governor.
 - **What the next test proves — Unknown:** longer and later-scene captures must show whether the gain persists outside the cannery checkpoint; the remaining readback work must still clear correctness and matched foreground gates.
 
-Safe selected state: `deck-second-son` is at merge `a5697c3b3a8050e95996cabaea27340be344ec8d`; the shortcut retains the exact merged binary SHA-256 `d42edc689e0807b4248069fafb316a18a871173a26832de9df3f13f2f7830ac6`; the dedicated external profile contains `high`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled; readback window `512` KiB; sleep-queue lock `spin`. Both worktrees are clean/synchronized, no emulator is running, and the live SteamOS property is restored to `auto`. Upstream remains fetch-only and untouched.
+Safe selected state: `deck-second-son` is at merge `a5697c3b3a8050e95996cabaea27340be344ec8d`; the shortcut retains the exact merged binary SHA-256 `d42edc689e0807b4248069fafb316a18a871173a26832de9df3f13f2f7830ac6`; the dedicated external profile contains `high`; CPU governor remains `powersave` with no launcher override; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled; readback window `512` KiB; sleep-queue lock `spin`. Both worktrees are clean/synchronized, no emulator is running, and the live SteamOS GPU property is restored to `auto`. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -47,6 +47,7 @@ Safe selected state: `deck-second-son` is at merge `a5697c3b3a8050e95996cabaea27
 - [Closed-unmerged draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) — source preserved for the negative experiment
 - [Completed GPU-session issue #35](https://github.com/deucebucket/shadPS4/issues/35) — exact alternating A/B and restored-state proof
 - [Merged GPU-session guard PR #36](https://github.com/deucebucket/shadPS4/pull/36) — supported Deck-only SteamOS Manager policy
+- [Rejected CPU-governor issue #37](https://github.com/deucebucket/shadPS4/issues/37) — 9.97 versus 9.96 FPS; closed not planned with no source change
 - [Sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — current measurement gate
 - [Draft sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — experimental harness, intentionally unmerged
 
@@ -55,8 +56,9 @@ Safe selected state: `deck-second-son` is at merge `a5697c3b3a8050e95996cabaea27
 | Area | State | Evidence |
 |---|---|---|
 | Rendering | Correct cannery gameplay is visible on exact merge `a5697c3b` | [Current screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-gpu-high-postmerge.png) |
-| Performance | **8.57 FPS median; still not playable** | Exact postmerge high-profile run; 1,140 samples and 6.65 FPS 1% low |
+| Performance | **8–10 FPS class; still not playable** | Exact postmerge high-profile run reached 8.57; later matched governor A/B reached 9.97 / 9.96 |
 | GPU session policy | Merged: verified `high` during the dedicated run, exact initial value restored afterward | [Issue #35 final proof](https://github.com/deucebucket/shadPS4/issues/35#issuecomment-5373347883) |
+| CPU governor | Keep `powersave`; `performance` changed median FPS by only +0.10% | [Issue #37 result](https://github.com/deucebucket/shadPS4/issues/37#issuecomment-5373429526) |
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
 | Memory safety | Buffer-cache LRU collection restored | [PR #6](https://github.com/deucebucket/shadPS4/pull/6) |
 | Readback evidence | Instrumentation merged; smaller windows rejected | [PR #24](https://github.com/deucebucket/shadPS4/pull/24) |
@@ -70,7 +72,7 @@ Safe selected state: `deck-second-son` is at merge `a5697c3b3a8050e95996cabaea27
 
 ## Next gates
 
-1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, the 512 KiB window, the original spin lock, and the dedicated `high` profile selected; require verified restoration after every run.
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, the 512 KiB window, the original spin lock, the CPU `powersave` governor, and the dedicated GPU `high` profile selected; require verified GPU restoration after every run and do not add a CPU-governor override.
 2. Before another batch design, instrument whether two overlapping requests retain separate dirty downloads after preparation; simple queue-level batch2 is rejected.
 3. Instrument per-bucket contention, lock hold/wait time, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Re-test any successor against its matched foreground control; do not treat measurement code, lower CPU use, or an invalid high-FPS overlay as a speed win.

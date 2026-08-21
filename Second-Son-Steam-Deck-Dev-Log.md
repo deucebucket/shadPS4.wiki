@@ -633,6 +633,69 @@ Original postmerge screenshot source: `/home/deck/Games/shadPS4-second-son/steam
 
 Decision: **merged and selected for the dedicated Deck profile**. The policy produces a large, reproduced checkpoint improvement and restores the prior SteamOS state, but 8.57 FPS remains diagnostic—not beautiful or playable.
 
+## Rejected CPU performance governor — issue #37 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the exact merged binary and GPU-high profile ran once with the CPU `performance` governor and immediately again with the normal `powersave` governor. The result was **9.97 versus 9.96 median FPS** and **100.26 versus 100.35 ms** median frame time—only +0.10% FPS and -0.09% frame time.
+- **What it means:** forcing `performance` did not produce a useful gameplay improvement. The difference is measurement noise, so [issue #37](https://github.com/deucebucket/shadPS4/issues/37) was closed not planned and CPU-governor management stays out of the launcher.
+- **Why:** a CPU **governor** tells Linux how aggressively to select processor frequencies. On this workload, MangoHud reported 3,499 MHz in both captures, so the normal `powersave` policy was already reaching the observed frequency while the actual bottleneck remained elsewhere.
+- **What the next test proves — Unknown:** this governor should not be retested unless the workload or SteamOS scaling behavior materially changes. The next useful evidence returns to readback-stall work with the CPU policy left at its restored default.
+
+### What this result rules out
+
+- **Ruled out:** adding a CPU `performance` override to the current Second Son launcher as a speed improvement.
+- **Ruled out:** assuming the word `powersave` means the CPU remained at a low clock during this workload.
+- **Not ruled out:** narrower CPU scheduling or emulator synchronization changes; this A/B tested the governor policy only.
+
+### Matched foreground A/B
+
+Both runs used exact merged source `a5697c3b3a8050e95996cabaea27340be344ec8d`, binary SHA-256 `d42edc689e0807b4248069fafb316a18a871173a26832de9df3f13f2f7830ac6`, the same GPU-high profile, cannery gameplay location, readback configuration, and affinity setup.
+
+| Metric | `performance` candidate | Immediate `powersave` control | Decision |
+|---|---:|---:|---|
+| Run | `20260821-125301-fork` | `20260821-125549-fork` | matched order |
+| Exit status | 0 | 0 | both valid |
+| Samples | 1,287 | 1,388 | retained |
+| Median FPS | **9.97** | **9.96** | +0.10%; noise |
+| Median frame time | **100.26 ms** | **100.35 ms** | -0.09%; noise |
+| FPS 1% low | 7.46 | 7.24 | no governor promotion |
+| Median CPU load | 43.72% | 43.85% | effectively flat |
+| Median GPU load | 38% | 39% | effectively flat |
+| MangoHud CPU frequency | 3,499 MHz | 3,499 MHz | identical reported value |
+| GPU clock | 1,600 MHz | 1,600 MHz | GPU-high held in both |
+| Median CPU temperature | 71°C | 72°C | no acceptance benefit |
+| Median GPU temperature | 63°C | 64°C | no acceptance benefit |
+
+Both foreground captures show valid, visually correct cannery gameplay:
+
+![CPU performance-governor candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-cpu-performance.png)
+
+![Immediate CPU powersave control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-cpu-powersave-control.png)
+
+| Screenshot | Published asset | Size | SHA-256 |
+|---|---|---:|---|
+| `performance` candidate | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-cpu-performance.png) | 2,133,831 bytes | `052951c6678b2fbeb5213625778d8fe16882160bd973093ca4219f49b118cc3d` |
+| `powersave` control | [PNG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-cpu-powersave-control.png) | 2,140,807 bytes | `090209d7dba03173198b6e5cfb33b4143ec446fa9d9dc045d901ff4248bb5814` |
+
+Original screenshot sources:
+
+- `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-cpu-performance-foreground.png`
+- `/home/deck/Games/shadPS4-second-son/steam-evidence/20260821-cpu-powersave-control-foreground.png`
+
+### Decision and restored state
+
+- Tracking: [issue #37](https://github.com/deucebucket/shadPS4/issues/37), closed not planned
+- Exact RR result: [issue #37 comment](https://github.com/deucebucket/shadPS4/issues/37#issuecomment-5373429526)
+- Source changes: none
+- Branch, commit, PR, or push: none
+- Launcher CPU-governor override: none
+- Final CPU governor: `powersave`, the exact initial value restored on all eight policies
+- Final GPU performance level: `auto`, restored by the merged GPU session guard
+- Emulator process: not running
+
+Decision: **rejected as noise**. Adding another policy override and restoration path would create complexity without a measurable gameplay benefit.
+
 ## Sleep-queue foreground A/B — keep spin — 2026-08-21
 
 ### RR — Really Readable rundown
@@ -686,6 +749,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
 - `/home/deck/Games/shadPS4-second-son/readback-batch-limit.txt`: `1`
 - `/home/deck/Games/shadPS4-second-son/gpu-performance-level.txt`: `high` for the dedicated profile; source default remains `auto`
+- CPU governor: `powersave`; no launcher override
 - `/home/deck/Games/shadPS4-second-son/sleepq-lock.txt`: `spin`
 - `/home/deck/Games/shadPS4-second-son/sleepq-spins.txt`: `256` (ignored while spin mode is selected)
 - Emulator process: not running
@@ -725,6 +789,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 - [PR #32](https://github.com/deucebucket/shadPS4/pull/32) merged reviewed, opt-in outstanding-depth counters at `9f0c6dc2e0085644de67265aa7adb3d485825911`; issue #31 closed completed after premerge, immediate-control, and exact postmerge foreground proof.
 - [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) closed not planned and [draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) closed without merging after bounded batch2 eliminated only 1 of 3,905 finishes (0.026%) and remained flat at 6.66 FPS versus the exact merged build's 6.67 FPS.
 - [PR #36](https://github.com/deucebucket/shadPS4/pull/36) merged the Deck-only SteamOS-managed GPU session guard at `a5697c3b3a8050e95996cabaea27340be344ec8d`; issue #35 closed completed after alternating exact-binary A/B and exact postmerge foreground/restoration proof.
+- [Issue #37](https://github.com/deucebucket/shadPS4/issues/37) closed not planned after the CPU `performance` governor measured 9.97 FPS versus 9.96 for the immediate `powersave` control. No source change, branch, or PR was created.
 - Sleep-queue A/B kept the original spin lock after mutex and hybrid modes reduced CPU work but regressed foreground FPS by about 20%.
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) remains draft and unmerged as a reproduction harness under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 
@@ -754,6 +819,7 @@ Pure mutex reduced task-clock by 27.0%, cycles by 57.7%, and median CPU load by 
 | [Batch2 draft PR #34](https://github.com/deucebucket/shadPS4/pull/34) | Closed; not merged | Rejected source remains inspectable at `0b1873a07f551ce9ad71bd7a4793dc41cd9af6a6` |
 | [GPU session policy #35](https://github.com/deucebucket/shadPS4/issues/35) | Closed; completed | High/auto/high reproduced 8.57 / 5.46 / 8.57 median FPS and verified restore |
 | [GPU session guard PR #36](https://github.com/deucebucket/shadPS4/pull/36) | Merged | Deck-only supported D-Bus policy; no privileged hardware writes |
+| [CPU governor #37](https://github.com/deucebucket/shadPS4/issues/37) | Closed; not planned | `performance` versus `powersave` was +0.10% median FPS; launcher remains unchanged |
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Open | Add bucket contention, hold/wait, and owner-preemption evidence |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Draft; not merged | A/B harness only; sleeping variants rejected |
 
@@ -777,7 +843,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 - **Why:** the SteamOS policy keeps the GPU ready for short bursts; a **scheduler completion** still waits for a GPU timeline point whenever a prepared request needs a GPU-to-CPU download.
 - **What the next test proves — Unknown:** longer/later scenes must confirm the profile benefit, while new instrumentation must identify whether any overlapping prepared requests retain distinct dirty downloads. Separately, per-bucket contention timing will test the sleep-queue hotspot.
 
-1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, and the dedicated `high` profile selected; require activation and restoration verification on every run. Keep finish-split counters opt-in and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
+1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; require GPU activation and restoration verification on every run. Keep CPU-governor management out of the launcher, keep finish-split counters opt-in, and do not merge [PR #26](https://github.com/deucebucket/shadPS4/pull/26) in its current form.
 2. Instrument whether overlapping requests retain separate dirty downloads after preparation. Do not retry simple queue-level batching based only on outstanding depth.
 3. Instrument sleep-queue bucket collisions/contention, lock hold time, waiter delay, and owner preemption under [issue #25](https://github.com/deucebucket/shadPS4/issues/25).
 4. Repeat the GPU-session policy in longer and later gameplay scenes, and capture the same controllable cannery checkpoint with each matched emulator successor, retaining foreground screenshots plus relevant MangoHud, clock, guard, and timing evidence.
