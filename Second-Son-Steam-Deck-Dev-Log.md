@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. A new foreground diagnostic measured whether writes at the dominant readback site completely replace dirty GPU data. Only about 6–7% of dirty requests qualified, so a broad write-discard bypass would be incorrect.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The Deck branch now includes upstream's one-line controller-combo bounds fix and is zero commits behind upstream, while preserving its fork-only Deck work.
 
-The game is still **not playable**. Issue #57 is closed completed and PR #58 is merged at `f1078580`. Only the disabled, behavior-neutral probe was retained; no readback bypass was added. The probe profile is restored to `off`, and the existing single-site profile remains selected.
+The game is still **not playable**. Issue #59 is closed completed and PR #60 is merged at `5be49148`. The foreground run proved controller registration, motion sensors, rendering, stereo audio, and clean exit after the source sync; its 10.00-FPS median is smoke context, not a performance result.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the exact-site probe observed 987 valid premerge hits and 1,306 valid exact-merge hits. Only 6.477% and 6.977% of requests containing dirty data were complete CPU overwrites.
-- **What it means:** more than 93% of dirty requests still need at least part of the old GPU-produced data. A general “skip the download when this write happens” rule would be unsafe.
-- **Why:** a **write discard** can avoid preserving old contents only when the incoming CPU write replaces all bytes that matter. Partial writes still require a readback to retain the untouched dirty bytes.
-- **What the next test proves — Unknown:** any future bypass must first identify a narrower, repeatably complete-overwrite request shape. The retained probe can measure that without changing normal behavior.
+- **What happened — Proven:** the branch moved from 65 fork-only / 1 behind to 68 fork-only / 0 behind by merging upstream commit `500f4137` through owned-fork merge `5be491485d758403268c0391a7109942fd313c76`.
+- **What it means:** the current upstream input-safety correction is present without discarding the Deck-specific work.
+- **Why:** the fixed path used `keys[3]` for a three-element array. Indexes start at zero, so the last valid position is `keys[2]`; using `3` reads or writes outside the array.
+- **What the next test proves — Unknown:** broader controller-combination coverage can extend the smoke proof. This merge itself is a correctness sync and must not be credited as an FPS improvement.
 
 ## Known-good baseline — 2026-08-20
 
@@ -1954,6 +1954,52 @@ The exact-merge run is short and mixes launch/menu frames with gameplay. Neither
 
 Decision: **keep the diagnostic, reject the general shortcut, and require a proven full-overwrite subset before any behavior-changing experiment.**
 
+## Upstream controller bounds fix synchronized — issue #59 / merged PR #60 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the Deck branch merged upstream commit [`500f413735595a8c6d0c2dac5ad93568aeb04c1b`](https://github.com/shadps4-emu/shadPS4/commit/500f413735595a8c6d0c2dac5ad93568aeb04c1b), changing `keys[3]` to `keys[2]` in one controller-combo path. The fork moved from 65 fork-only / 1 behind to 68 fork-only / 0 behind.
+- **What it means:** the owned fork now contains the latest upstream input-safety fix while retaining all Deck-specific commits.
+- **Why:** a three-element array has only positions `0`, `1`, and `2`. Position `3` is out of bounds and can touch unrelated memory; the corrected path uses the last valid position.
+- **What the next test proves — Unknown:** longer controller-combination testing can extend coverage beyond this smoke. The sync does not target rendering or readback speed, so it is not an FPS win.
+
+### Source and foreground proof
+
+- [Issue #59](https://github.com/deucebucket/shadPS4/issues/59): closed completed
+- [PR #60](https://github.com/deucebucket/shadPS4/pull/60): merged into `deck-second-son` at [`5be491485d758403268c0391a7109942fd313c76`](https://github.com/deucebucket/shadPS4/commit/5be491485d758403268c0391a7109942fd313c76)
+- Conflict-free ancestry merge: `68a4416a66bf849950b0164de40c7d2c5b38b591`; documentation head: `20d6089e66f2a7dabddb8b6876fbb4082d90f062`
+- Final PR diff: 2 files, 10 insertions, 1 deletion; the functional upstream change itself is exactly one insertion and one deletion in `src/input/input_handler.h`
+- Final ancestry count: 68 fork-only / 0 upstream-only, down from 65 / 1 before the sync
+- Topic branch: pruned locally and remotely after merge
+
+Foreground run `20260821-182442-fork` used the exact 374,297,896-byte PR-branch binary with SHA-256 `821df78979a37a71c25c3b368a1772a4e20d509c6c2407eaa0ff35101a72cc3e`. The write-discard probe was `off`. Steam Deck gamepad slot 0 registered; gyro and accelerometer initialized at 250 Hz; the correctly lit Fish Cannery and Delsin rendered; the main audio device opened as float32le stereo at 48 kHz; and the run exited `0` without an assertion, critical error, or device-loss marker.
+
+![Upstream controller sync, clean foreground smoke](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-clean.png)
+
+![Upstream controller sync, foreground HUD smoke](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-hud.png)
+
+The 642-sample MangoHud summary recorded 10.00 median FPS and 100.04 ms median frame time. This short run validates compatibility and foreground correctness only; it has no matched control and is **not** a performance claim.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Clean foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-clean.png) | 3,198,138 bytes | `1acf3f18615edd521886385ee3b851d3861fd56d1c3db0313e12d153d0d66f05` |
+| [Foreground HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-hud.png) | 1,475,013 bytes | `be387292f6462d16a1d726574a7118ccadacfa74c116f1571b2cfb3f84a8ee79` |
+| [Performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-performance-summary.txt) | 1,065 bytes | `2f0b6cb4c0e912b73854a0a45e657d5b08a39a5bce53d1ee40777daf71c7b16b` |
+| [System and exact-binary record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-system.txt) | 5,657 bytes | `4d8a5a7ce82c620a01456030354990fef270905139a43603fcf70c5bf81cbf5f` |
+| [Compressed foreground console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-upstream-input-sync-console.log.gz) | 15,626 bytes | `a7ebf05a004fa6eaee560cf7687f341223343c2889f4e52142881baaf224bb3f` |
+
+### Completion snapshot
+
+- Stable `deck-runtime` source: clean/synchronized at `5be491485d758403268c0391a7109942fd313c76`.
+- Stable selected binary: deliberately remains the known-good 374,310,072-byte `b962c584` build, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`, because the lightweight runtime worktree lacks populated submodules for a safe relink.
+- Exact source proof: the 374,297,896-byte PR-branch binary above was fully built and foreground-tested from `sync-clean` before merge.
+- Runtime profile: write-discard probe `off`; site window `0x809b1dfe:256`; global window `512` KiB; workers `0,1,6,7`; sleep-queue statistics `0`.
+- Completion runtime: GPU restored to `auto`; no emulator running.
+
+Decision: **retain the upstream bounds fix as a source-safety update; do not interpret its smoke-run metrics as a performance improvement.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2001,6 +2047,7 @@ Decision: **keep the diagnostic, reject the general shortcut, and require a prov
 - [Issue #53](https://github.com/deucebucket/shadPS4/issues/53) closed not planned and [draft PR #54](https://github.com/deucebucket/shadPS4/pull/54) closed unmerged after the second-site 256 KiB candidate passed correctness but changed median FPS by only +0.027681% across the C‑A‑A‑C average.
 - [Issue #55](https://github.com/deucebucket/shadPS4/issues/55) closed not planned and [draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) closed unmerged after exact-range barriers cut scope 99.472845% but failed to reproduce the A1 FPS gain and worsened finish/wait totals.
 - [Issue #57](https://github.com/deucebucket/shadPS4/issues/57) closed completed and [PR #58](https://github.com/deucebucket/shadPS4/pull/58) merged disabled, behavior-neutral write-discard coverage counters at `f1078580630c604dbdd5a6dd53302902a98a828c`; two foreground runs showed only about 6–7% full dirty-request coverage, rejecting a broad bypass.
+- [Issue #59](https://github.com/deucebucket/shadPS4/issues/59) closed completed and [PR #60](https://github.com/deucebucket/shadPS4/pull/60) merged upstream's controller-combo bounds fix at `5be491485d758403268c0391a7109942fd313c76`; the owned Deck branch moved from one commit behind to zero behind and passed foreground controller/render/audio smoke.
 
 ## Current work map
 
@@ -2052,6 +2099,8 @@ Decision: **keep the diagnostic, reject the general shortcut, and require a prov
 | [Scoped-barrier draft PR #56](https://github.com/deucebucket/shadPS4/pull/56) | Closed; unmerged | Exact-range barrier rejected; selector restored `0` |
 | [Write-discard coverage issue #57](https://github.com/deucebucket/shadPS4/issues/57) | Closed; completed | Broad bypass rejected after only 6.477% / 6.977% full dirty-request coverage |
 | [Write-discard probe PR #58](https://github.com/deucebucket/shadPS4/pull/58) | Merged | Disabled behavior-neutral diagnostic retained; no bypass or synchronization change |
+| [Upstream input-sync issue #59](https://github.com/deucebucket/shadPS4/issues/59) | Closed; completed | Three-element combo path now uses valid `keys[2]`; foreground smoke passed |
+| [Upstream input-sync PR #60](https://github.com/deucebucket/shadPS4/pull/60) | Merged | Conflict-free ancestry sync; final fork graph 68 ahead / 0 behind |
 
 ### RR — Really Readable rundown
 
@@ -2068,10 +2117,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** profile routing works, several speed ideas failed their promotion rules, and the write-discard probe now proves a broad skip is unsafe: over 93% of dirty requests need some old GPU data.
+- **What happened — Proven:** profile routing works, the write-discard probe rejected an unsafe broad skip, and the current upstream controller bounds fix is now in the owned Deck branch with zero upstream commits missing.
 - **What it means:** counters stay on for development evidence, the write-discard probe and scoped-barrier selector stay off, and only the accepted `0x809b1dfe:256` site window remains selected. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** a partial CPU write cannot replace untouched dirty GPU bytes. Skipping the readback without exact full coverage would corrupt data rather than optimize it.
-- **What the next test proves — Unknown:** the retained probe can search for a truly complete-overwrite request class; broader moving gameplay still must validate the accepted site.
+- **Why:** source correctness and performance are separate. The input fix prevents an out-of-bounds access, while the readback measurements still identify the GPU synchronization bottleneck.
+- **What the next test proves — Unknown:** the retained probe can search for a truly complete-overwrite request class; broader moving gameplay still must validate the accepted site and controller coverage.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2083,6 +2132,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 8. Do not restore `0xb49827:256` or the closed multi-site draft. Any successor must isolate a stronger causal target and show repeatable matched foreground improvement.
 9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
 10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
+11. Keep upstream fetch-only and route reviewed syncs through `deucebucket/shadPS4`. Source is currently zero commits behind; future ancestry changes need the same build and foreground correctness gate, separate from performance claims.
 
 ## How to reproduce benchmarks
 
