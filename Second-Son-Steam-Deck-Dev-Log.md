@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The result is still **not playable**. The latest matched worker-placement A/B measured **9.91 FPS / 100.92 ms** with the retained `0,1,6,7` worker mask and **8.57 FPS / 116.63 ms** with CPU 3 added. Both runs rendered the same controllable scene correctly, but the candidate slowed gameplay and was rejected.
+The result is still **not playable**. The newest matched test kept the same exact binary and safe worker mask, then compared the retained 512 KiB precise-readback window with 256 KiB. The candidate reduced downloaded bytes by 52.0%, but request rate rose 45.6%, median FPS fell 13.2% to 8.60, and median frame time worsened 15.2% to 116.24 ms. It was rejected.
 
-The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. Merged PR #40 adds only an opt-in validated worker-mask selector and records the failed CPU-3 experiment; the safe four-CPU mask remains the default. Precise GPU readbacks remain highly amplified, so the scheduling result does not remove the other emulator costs.
+The selected per-session GPU policy prevents automatic clock drops and restores the initial state afterward. Merged PR #40 adds only an opt-in validated worker-mask selector and records the failed CPU-3 experiment; the safe four-CPU mask remains the default. Issue #41 changed no source: it confirms that shrinking the readback window reduces bytes per synchronization but creates enough extra requests to make this scene slower.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the CPU-3 candidate reduced worker off-CPU time per aggregate wall second from 63.984 to 22.522 ms/s, but median FPS fell from 9.91 to 8.57 and median frame time rose from 100.92 to 116.63 ms.
-- **What it means:** access, visuals, controls, and audio still work, but the fifth worker slot is not an optimization. The safe worker mask remains `0,1,6,7`, and gameplay remains far below the target.
-- **Why:** an **emulator** recreates PS4 hardware behavior in software. A lower **owner off-CPU rate** means workers spent less normalized time descheduled while holding a lock, but frame delivery is the acceptance gate. CPU 3 sharing a physical core with the CPU-2 GPU communication thread is the likely explanation for the tradeoff; this is an **inference**.
-- **What the next test proves — Unknown:** another placement must lower waiting while matching or improving the same foreground checkpoint. It must not confuse one improved counter with a speedup.
+- **What happened — Proven:** the 256 KiB window reduced downloaded bytes from 210,883,008 to 101,263,680, but request rate rose from 74.413/s to 108.366/s and median FPS fell from 9.91 to 8.60.
+- **What it means:** access and correct foreground rendering still work, but the smaller window is not an optimization. The safe window remains 512 KiB, the safe worker mask remains `0,1,6,7`, and gameplay remains far below the target.
+- **Why:** an **emulator** recreates PS4 hardware behavior in software. A **precise readback** synchronizes GPU-modified guest memory before the emulated CPU reads or writes it. A smaller surrounding window copies less per event but can make neighboring memory fault and synchronize more often; the extra request pressure outweighed the copy reduction here.
+- **What the next test proves — Unknown:** future work must reduce the number or duration of required GPU completions without shrinking the coherence window. One improved counter is not enough when frames slow down.
 
 ## Known-good baseline — 2026-08-20
 
@@ -962,6 +962,75 @@ The screenshots are proof of scene correctness and reachability, not proof that 
 
 Decision: **merge the reusable fail-closed selector and the negative-result record; reject the CPU-3 candidate.** This is not a performance win.
 
+## Rejected 256 KiB readback window — issue #41 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the same exact binary, safe worker mask, foreground launch path, and Fish Cannery checkpoint were tested with the retained 512 KiB readback window and a 256 KiB candidate. The candidate downloaded **52.0% fewer bytes**, but issued requests **45.6% faster**, median FPS fell **13.2%**, and median frame time worsened **15.2%**.
+- **What it means:** making each GPU-to-CPU transfer smaller did not make gameplay faster. The 256 KiB candidate is rejected and 512 KiB remains selected.
+- **Why:** a **precise-readback window** is the neighboring guest-memory region synchronized around a CPU request. Halving the window reduced copied data and finish time, but left useful neighboring ranges protected or dirty more often, so the emulator faulted and synchronized more frequently. The extra coherence events outweighed the cheaper individual copies.
+- **What the next test proves — Unknown:** future work must eliminate or combine required GPU completions while keeping synchronization order and the 512 KiB coherence window. The measured direction, together with the earlier 4 KiB request storm, does not justify testing 128 or 64 KiB next.
+
+### Current truth
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | The 256 KiB run reached the same correct, controllable foreground cannery checkpoint and exited 0. | Screenshot, performance summary, and system record below |
+| **Proven** | The candidate copied less data and spent a smaller share in finish work, but generated requests faster and slowed frames. | Exact final-eight-interval summaries and MangoHud results |
+| **Inference** | More frequent coherence faults/synchronizations outweighed the cheaper transfers. | Request rate +45.6% alongside bytes −52.0% and FPS −13.2% |
+| **Unknown** | Which synchronization-order-preserving design can reduce the number of GPU completions. | No accepted completion-reduction candidate yet |
+
+### Matched 512/256 KiB comparison
+
+| Metric | 512 KiB control | 256 KiB candidate | Candidate change |
+|---|---:|---:|---:|
+| Run | `20260821-142141-fork` | `20260821-143453-fork` | Both exit 0 |
+| MangoHud samples | 1,739 | 1,959 | Exact retained summaries |
+| Median FPS | **9.91** | **8.60** | **−13.2%** |
+| Median frame time | **100.92 ms** | **116.24 ms** | **+15.2%** |
+| FPS 1% low | 7.43 | 6.57 | Lower |
+| Final-tail requests | 1,024 | 1,024 | Same sample count |
+| Request rate | **74.413/s** | **108.366/s** | **+45.6%** |
+| Downloaded bytes | **210,883,008** | **101,263,680** | **−52.0%** |
+| Amplification | 25,742.555× | 12,361.289× | Lower |
+| Copies per request | 142.568 | 98.521 | Lower |
+| Finish total | 3,210.077 ms | 1,959.879 ms | Lower |
+| Finish share | 23.327% | 20.741% | Lower |
+
+**Amplification** compares downloaded bytes with the tiny guest-requested byte count. **Copies per request** counts the average buffer-copy work caused by one request. Both improved, but the request-rate increase and foreground regression make the overall candidate a loss.
+
+![Foreground Fish Cannery proof with the rejected 256 KiB window](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-256-foreground.jpg)
+
+The screenshot proves correct foreground rendering and checkpoint reachability, not a speedup.
+
+### Published exact evidence
+
+| Artifact | File | Size | SHA-256 |
+|---|---|---:|---|
+| 512 KiB control readback summary | [readback summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-512-control-summary.txt) | 547 bytes | `f58fe82a41455fe879ad5b01098d6fbc978f071fa8bbb8eaf2da9eb9e9588126` |
+| 256 KiB screenshot | [JPEG](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-256-foreground.jpg) | 123,051 bytes | `00fa07cf5aad2bb7e90ccf6b989eabfdae6ef5c6b877bbe0de2fe6d9f11c0114` |
+| 256 KiB performance summary | [performance-summary.txt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-256-performance-summary.txt) | 1,067 bytes | `870368ae22b3782bbca91dc7971ec471c437e7f698172d8f05abf105eba505b1` |
+| 256 KiB readback summary | [readback summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-256-summary.txt) | 528 bytes | `86f3fc90c05889686c941e7cb75c6ba4d3ac57e6e2d09913fc16e2c0f57320e2` |
+| 256 KiB system record | [system.txt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-readback-256-system.txt) | 5,216 bytes | `3c6a257dfa6d56e48d60963af6badc557e4d8af4b63ede2c198209fb4aa17a6f` |
+
+The control's foreground screenshot, performance summary, and system record are published in the immediately preceding PR #40 entry. The candidate console was retained locally at 192,591 bytes with SHA-256 `20c6b7441ef96c72212cb1dd58d95889479639f327620c5e8f9129235f15ece6`; the full log is not required to reproduce the exact published summaries.
+
+### Decision and restored state
+
+- [Issue #41](https://github.com/deucebucket/shadPS4/issues/41): closed not planned
+- [Exact result comment](https://github.com/deucebucket/shadPS4/issues/41#issuecomment-5374452625)
+- Source changes: none
+- Branch or PR: none
+- Exact binary in both runs: SHA-256 `bfa709562063af7ade622030e05c6d4f2985da8357d580c27da1970c3fe2caf4`
+- Selected readback window: `512` KiB
+- Selected worker mask: `0,1,6,7`
+- Sleep-queue statistics: `0`
+- Live SteamOS GPU property: restored to `auto`
+- Emulator: not running
+- Upstream: untouched
+
+Decision: **reject 256 KiB and do not continue to 128/64 KiB on this design.** Future work returns to reducing required completion count while preserving ordering.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -999,6 +1068,7 @@ Decision: **merge the reusable fail-closed selector and the negative-result reco
 - [PR #26](https://github.com/deucebucket/shadPS4/pull/26) closed unmerged after preserving the rejected lock-replacement A/B as historical evidence.
 - [PR #38](https://github.com/deucebucket/shadPS4/pull/38) merged opt-in, behavior-neutral sleep-queue ownership diagnostics at `8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`; issue #25 closed completed after clean-build and foreground proof.
 - [PR #40](https://github.com/deucebucket/shadPS4/pull/40) merged the opt-in validated worker-mask selector and negative-result record at `5576edbb39f041dc8e79e8e3110601032e7214e8`; issue #39 closed completed after the CPU-3 candidate reduced worker off-CPU rate 64.8% but regressed median FPS 13.5%.
+- [Issue #41](https://github.com/deucebucket/shadPS4/issues/41) closed not planned after a source-free 256 KiB window A/B cut downloaded bytes 52.0% but increased request rate 45.6% and regressed median FPS 13.2%.
 
 ## Current work map
 
@@ -1032,6 +1102,7 @@ Decision: **merge the reusable fail-closed selector and the negative-result reco
 | [Sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) | Merged | Opt-in counters and automatic summary; default lock path unchanged |
 | [Worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) | Closed; completed | CPU-3 candidate rejected after matched foreground regression |
 | [Worker-placement PR #40](https://github.com/deucebucket/shadPS4/pull/40) | Merged | Opt-in validated selector and negative record; safe default retained |
+| [256 KiB readback window #41](https://github.com/deucebucket/shadPS4/issues/41) | Closed; not planned | Less downloaded data, more requests, slower foreground gameplay; 512 KiB retained |
 
 ### RR — Really Readable rundown
 
@@ -1048,16 +1119,16 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks, and the first bounded worker-placement A/B reduced the targeted off-CPU rate but made foreground gameplay slower.
-- **What it means:** the host clock instability is guarded, but CPU 3 is not a useful fifth worker slot. This negative scheduling result does not make the current 8–10 FPS class playable.
-- **Why:** worker-owned locks can stall waiters when their owner is descheduled, but moving workers can also compete with another latency-sensitive thread. Separately, a **scheduler completion** still waits for a GPU timeline point whenever a prepared readback request needs a GPU-to-CPU download.
-- **What the next test proves — Unknown:** another worker mask must avoid the suspected sibling conflict and improve matched FPS, not merely reduce off-CPU time. Readback instrumentation must independently identify overlapping requests that retain distinct downloads after preparation.
+- **What happened — Proven:** the selected per-session `high` GPU policy guards GPU clocks; CPU 3 failed as a fifth worker slot; and shrinking the readback window to 256 KiB reduced copied bytes but made requests more frequent and gameplay slower.
+- **What it means:** the host clock instability is guarded, but neither the tested CPU placement nor the smaller coherence window improves the current 8–10 FPS class.
+- **Why:** worker placement can compete with another latency-sensitive thread. Separately, a **scheduler completion** still waits for a GPU timeline point whenever a prepared readback request needs a GPU-to-CPU download; shrinking the window did not remove those completions.
+- **What the next test proves — Unknown:** readback work must reduce the number or duration of required completions while preserving tracker ordering and the 512 KiB window. Another worker mask must independently improve matched FPS, not merely reduce off-CPU time.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Instrument whether overlapping requests retain separate dirty downloads after preparation. Do not retry simple queue-level batching based only on outstanding depth.
 3. Keep the selected worker mask `0,1,6,7`. Do not promote CPU 3; any successor must lower waiting and match or improve foreground FPS without changing the selected spin lock.
-4. Repeat the GPU-session policy in longer and later gameplay scenes, and capture the same controllable cannery checkpoint with each matched emulator successor, retaining foreground screenshots plus relevant MangoHud, clock, guard, and timing evidence.
-5. Require correct rendering and process completion before interpreting performance; measurement code alone is not a speedup.
+4. Keep the readback window at `512` KiB. Do not continue downward to 128/64 KiB without a different coherence mechanism; the 256 KiB direction is already negative and 4 KiB previously caused a request storm.
+5. Require correct rendering and process completion before interpreting performance; fewer copied bytes or improved diagnostic counters alone are not a speedup.
 
 ## How to reproduce benchmarks
 

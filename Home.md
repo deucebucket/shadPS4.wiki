@@ -8,18 +8,18 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on this fork. It is still not playable.** The latest matched worker-placement A/B measured **9.91 FPS / 100.92 ms** with the retained `0,1,6,7` mask and **8.57 FPS / 116.63 ms** after adding CPU 3. The candidate reduced the targeted worker off-CPU rate but made gameplay slower, so it was rejected. This remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
+**inFAMOUS Second Son reaches correctly rendered, controllable cannery gameplay in foreground Gamescope on this fork. It is still not playable.** The newest matched test kept the same exact binary and worker mask, then compared the retained 512 KiB precise-readback window with 256 KiB. The smaller window reduced downloaded bytes **52.0%**, but median FPS fell **13.2%** to 8.60 and median frame time worsened **15.2%** to 116.24 ms, so it was rejected. This remains an 8–10 FPS diagnostic result—far below the beautiful, playable target.
 
-![Foreground Fish Cannery gameplay with the retained worker mask](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg)
+![Foreground Fish Cannery gameplay with the retained 512 KiB control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-worker-mask-control-foreground.jpg)
 
-Both runs reached the same visible Fish Cannery checkpoint with correct geometry, lighting, and UI. The control screenshot above is 122,729 bytes with SHA-256 `17496f3a98cea3251bd6dbfcd5538b5d856eb8baebe9f0a02d6097583d449067`. It proves foreground rendering and reachability; the matched measurements—not the screenshot alone—reject the CPU-3 candidate.
+Both window sizes reached the same visible Fish Cannery checkpoint with correct geometry, lighting, and UI. The retained control screenshot above is 122,729 bytes with SHA-256 `17496f3a98cea3251bd6dbfcd5538b5d856eb8baebe9f0a02d6097583d449067`. It proves foreground rendering and reachability; the matched measurements—not the screenshot alone—reject the 256 KiB candidate.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** [issue #39](https://github.com/deucebucket/shadPS4/issues/39) compared the retained worker mask `0,1,6,7` with `0,1,3,6,7`. Adding CPU 3 reduced worker off-CPU time per aggregate wall second by **64.8%**, but median FPS fell **13.5%** and median frame time worsened **15.6%**.
-- **What it means:** the fifth worker slot changed the intended scheduling pressure, but it did not make the game faster. The CPU-3 candidate is rejected and the four-CPU mask remains selected.
-- **Why:** **owner off CPU** means a worker still held a lock while the operating system was not running it. Reducing that number is useful only if frames also arrive faster. CPU 3 sharing a physical core with the CPU-2 GPU communication thread is the likely tradeoff, but that explanation is an **inference**, not a proven cause.
-- **What the next test proves — Unknown:** another placement candidate must lower the targeted wait without competing with a latency-sensitive emulator thread, and must match or improve foreground FPS, frame time, visuals, audio, controls, and stability.
+- **What happened — Proven:** [issue #41](https://github.com/deucebucket/shadPS4/issues/41) compared the retained 512 KiB readback window with 256 KiB. Downloaded bytes fell from 210,883,008 to 101,263,680, but request rate rose from 74.413/s to 108.366/s and median FPS fell from 9.91 to 8.60.
+- **What it means:** each GPU copy became cheaper, but the emulator synchronized more often and the game slowed down. The 256 KiB candidate is rejected and 512 KiB remains selected.
+- **Why:** a **precise-readback window** is the neighboring guest-memory range synchronized around a CPU request. Shrinking it copies less data each time, but leaves more neighboring ranges eligible to fault again. The measurements show that this extra request pressure outweighed the copy reduction.
+- **What the next test proves — Unknown:** future work must reduce the number or duration of required GPU completions without shrinking the coherence window. The measured direction and the earlier 4 KiB fault storm make 128/64 KiB follow-ups unjustified.
 
 ## Current merged runtime and safe selection
 
@@ -52,6 +52,7 @@ Current safe selection: `deck-second-son` is at merge `5576edbb39f041dc8e79e8e31
 - [Closed-unmerged sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — historical harness; sleeping variants rejected
 - [Merged sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) — opt-in counters and automatic summary
 - [Completed worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [merged PR #40](https://github.com/deucebucket/shadPS4/pull/40) — CPU-3 candidate rejected; safe default retained
+- [Rejected 256 KiB readback issue #41](https://github.com/deucebucket/shadPS4/issues/41) — fewer copied bytes, more requests, slower foreground gameplay; closed not planned
 
 ## Snapshot
 
@@ -72,20 +73,21 @@ Current safe selection: `deck-second-son` is at merge `5576edbb39f041dc8e79e8e31
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Sleep-queue evidence | Merged opt-in diagnostics: 21.858% contention and 96.373% sampled hold time off CPU in the selected tail | [PR #38 review proof](https://github.com/deucebucket/shadPS4/pull/38#issuecomment-5374210075) |
 | Worker placement | CPU-3 candidate rejected: off-CPU rate −64.8%, but median FPS −13.5% | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40 review](https://github.com/deucebucket/shadPS4/pull/40#issuecomment-5374344030) |
+| 256 KiB readback window | Rejected: bytes −52.0%, request rate +45.6%, median FPS −13.2% | [Issue #41 result](https://github.com/deucebucket/shadPS4/issues/41#issuecomment-5374452625) |
 
 ## Next gates
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous readback completion, the 512 KiB window, the original spin lock, sleep-queue statistics disabled at rest, the CPU `powersave` governor, and the dedicated GPU `high` profile selected; require verified GPU restoration and do not add a CPU-governor override.
 2. Before another batch design, instrument whether two overlapping requests retain separate dirty downloads after preparation; simple queue-level batch2 is rejected.
 3. Keep worker mask `0,1,6,7`. Do not select the rejected CPU-3 mask; any successor must reduce waiting **and** match or improve the foreground control.
-4. Re-test any successor against its matched foreground control; do not treat measurement code, lower CPU use, or an invalid high-FPS overlay as a speed win.
-5. Keep [PR #26](https://github.com/deucebucket/shadPS4/pull/26) closed and unmerged; every sleeping-lock variant regressed the matched checkpoint.
+4. Keep the readback window at 512 KiB. Do not continue downward to 128/64 KiB without a new mechanism; 256 KiB regressed and the earlier 4 KiB test caused a request storm.
+5. Re-test any successor against its matched foreground control; do not treat fewer copied bytes, measurement code, lower CPU use, or an invalid high-FPS overlay as a speed win.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the fork now has merged readback and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for smaller readback windows, sleeping locks, the CPU performance governor, and the CPU-3 worker mask.
+- **What happened — Proven:** the fork now has merged readback and sleep-queue counters, a protected 512 KiB/spin control, and recorded negative results for the 256 KiB window, sleeping locks, the CPU performance governor, and the CPU-3 worker mask.
 - **What it means:** progress is judged by repeatable foreground gameplay, not by whether the game merely opens or whether CPU use drops.
 - **Why:** a change can make one frame look correct—or show a cooler CPU—while making gameplay slower, so screenshots, FPS, frame time, and work counters must be read together.
 - **What the next test proves — Unknown:** any new placement must avoid the rejected CPU-3 tradeoff and improve the same cannery checkpoint without breaking lighting, geometry, audio, controls, or stability.

@@ -11,6 +11,7 @@
 - [Sleep-queue contention #25](https://github.com/deucebucket/shadPS4/issues/25)
 - [Worker-placement result #39](https://github.com/deucebucket/shadPS4/issues/39)
 - [Merged worker selector PR #40](https://github.com/deucebucket/shadPS4/pull/40)
+- [Rejected 256 KiB readback #41](https://github.com/deucebucket/shadPS4/issues/41)
 
 ## Fork
 
