@@ -853,7 +853,7 @@ The final merged binary is byte-identical in:
 | System/build record | [system.txt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-system.txt) | 5,166 bytes | `3a99fff49868e544984714fad9cebb08509cc6194e20f12c6c9668e91c15a442` |
 | Full console | [console.log](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-sleepq-pr38-console.log) | 241,461 bytes | `14ac1c3d6fdcbe54dc916bc71bb595e27e5f09222633994f905f363157847196` |
 
-### Merged and safe at rest
+### Merged and PR #38 completion snapshot
 
 - PR #38: reviewed and merged
 - Issue #25: closed completed
@@ -865,9 +865,11 @@ The final merged binary is byte-identical in:
 - Emulator process: not running
 - Upstream remains fetch-only and untouched.
 
+That `0` / `auto` / no-emulator state was the verified PR #38 completion snapshot. The next foreground experiment is now active under open [issue #39](https://github.com/deucebucket/shadPS4/issues/39) and draft-unmerged [PR #40](https://github.com/deucebucket/shadPS4/pull/40); it temporarily selects sleep-queue statistics `1` and the GPU `high` profile. Those temporary test settings are **not accepted** and do not supersede this baseline.
+
 Decision: **merged as behavior-neutral, opt-in diagnostic infrastructure**. The evidence identifies a bounded worker-placement experiment; it does not claim a performance improvement.
 
-### Current safe selected state
+### PR #38 completion baseline and active-test caveat
 
 - CMake flag: `ENABLE_USERFAULTFD=OFF`
 - `/home/deck/Games/shadPS4-second-son/readback-window-kb.txt`: `512`
@@ -883,6 +885,8 @@ Decision: **merged as behavior-neutral, opt-in diagnostic infrastructure**. The 
 - Stable merged binary SHA-256: `bfa709562063af7ade622030e05c6d4f2985da8357d580c27da1970c3fe2caf4`
 - Live SteamOS `GpuPerformanceLevel`: restored to `auto`
 - Upstream: fetch-only and untouched
+
+The list above records the verified PR #38 completion baseline. While issue #39 / draft PR #40's foreground A/B is active, the diagnostic worktree and temporary session settings may differ; no result or promotion is claimed here.
 
 ## Chronological progress
 
@@ -951,6 +955,8 @@ Decision: **merged as behavior-neutral, opt-in diagnostic infrastructure**. The 
 | [Sleep-queue issue #25](https://github.com/deucebucket/shadPS4/issues/25) | Closed; completed | Worker ownership, off-CPU hold, and hot-bucket evidence captured |
 | [Sleep-queue PR #26](https://github.com/deucebucket/shadPS4/pull/26) | Closed; not merged | Historical A/B harness; every sleeping variant regressed |
 | [Sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) | Merged | Opt-in counters and automatic summary; default lock path unchanged |
+| [Worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) | Open | Foreground A/B active; temporary settings are not accepted |
+| [Worker-placement draft PR #40](https://github.com/deucebucket/shadPS4/pull/40) | Draft; unmerged | Candidate under test; no result or promotion claimed |
 
 ### RR — Really Readable rundown
 

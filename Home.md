@@ -30,7 +30,7 @@ The retained run reached real controllable Fish Cannery gameplay with correct ge
 - **Why:** the exact summaries distinguish acquisition volume, contention, wait time, lock-owner class, owner-off-CPU time, and hot buckets, giving a safer basis for one bounded scheduling experiment.
 - **What the next test proves — Unknown:** the merged-identity binary still needs its own foreground run if exact binary identity—not identical source behavior—is the claim under test. A separate worker-placement candidate must then beat a matched control before changing behavior.
 
-Safe selected state: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`; the stable merged binary is 374,261,256 bytes with SHA-256 `bfa709562063af7ade622030e05c6d4f2985da8357d580c27da1970c3fe2caf4`; the dedicated external profile contains `high`; CPU governor remains `powersave` with no launcher override; sleep-queue statistics are `0` at rest; lock `spin`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback statistics enabled; readback window `512` KiB. Both worktrees are clean/synchronized, no emulator is running, and the live SteamOS GPU property is restored to `auto`. Upstream remains fetch-only and untouched.
+PR #38 completion baseline: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4ce9a578872d2308f8b92`; the stable merged binary is 374,261,256 bytes with SHA-256 `bfa709562063af7ade622030e05c6d4f2985da8357d580c27da1970c3fe2caf4`; CPU governor `powersave`; sleep-queue statistics `0` at rest; lock `spin`; batch limit `1`; `ENABLE_USERFAULTFD=OFF`; readback completion `sync`; readback window `512` KiB; GPU property restored to `auto`; no emulator running. This snapshot was verified before the next test activated. Open [issue #39](https://github.com/deucebucket/shadPS4/issues/39) / draft-unmerged [PR #40](https://github.com/deucebucket/shadPS4/pull/40) temporarily select sleep-queue statistics `1` and the GPU `high` profile for their foreground A/B; that temporary state is **not accepted** and does not supersede the PR #38 baseline. Upstream remains fetch-only and untouched.
 
 ## Where to follow progress
 
@@ -51,6 +51,7 @@ Safe selected state: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4ce9a5788
 - [Completed sleep-queue contention issue #25](https://github.com/deucebucket/shadPS4/issues/25) — worker ownership and hot-bucket evidence captured
 - [Closed-unmerged sleep-queue A/B PR #26](https://github.com/deucebucket/shadPS4/pull/26) — historical harness; sleeping variants rejected
 - [Merged sleep-queue diagnostics PR #38](https://github.com/deucebucket/shadPS4/pull/38) — opt-in counters and automatic summary
+- [Active worker-placement issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [draft PR #40](https://github.com/deucebucket/shadPS4/pull/40) — temporary foreground A/B, not accepted
 
 ## Snapshot
 
@@ -70,7 +71,7 @@ Safe selected state: `deck-second-son` is at merge `8d1a5ba8043f2edf02f4ce9a5788
 | Bounded batch2 | Rejected: only 1 of 3,905 finishes eliminated (0.026%); 6.66 FPS | [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) / [PR #34](https://github.com/deucebucket/shadPS4/pull/34) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Sleep-queue evidence | Merged opt-in diagnostics: 21.858% contention and 96.373% sampled hold time off CPU in the selected tail | [PR #38 review proof](https://github.com/deucebucket/shadPS4/pull/38#issuecomment-5374210075) |
-| Next bounded experiment | Worker placement; not implemented or claimed as a win | [Dev log](Second-Son-Steam-Deck-Dev-Log#sleep-queue-contention-diagnostics-merged--issue-25--pr-38--2026-08-21) |
+| Next bounded experiment | Worker-placement A/B is active under issue #39 / draft PR #40; not accepted or claimed as a win | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40](https://github.com/deucebucket/shadPS4/pull/40) |
 
 ## Next gates
 
