@@ -1,0 +1,18 @@
+log=/home/deck/Games/shadPS4-second-son/runs/20260821-205647-fork/console.log
+intervals=8/78
+window_kib=512
+site_window_kib=256 site_window_hits=289
+discard_probe_hits=0 discard_probe_valid=0 discard_write_span_bytes=0 discard_page_write_bytes=0
+discard_dirty_bytes=0 discard_covered_bytes=0 discard_full_requests=0 discard_zero_dirty_requests=0 valid_pct=0.0 dirty_coverage_pct=0.0 full_request_pct=0.0
+tracked_buffer_slots=103 buffer_table_drops=0
+requests=1024 writes=524 reads=500
+requested_bytes=8192 downloaded_bytes=110745728
+amplification=13518.766x copies_per_request=40.615
+finish_total_ms=1442.164 finish_avg_ms_per_request=1.408363 finish_max_ms=32.394
+bounded_repeats=857 no_downloads=438
+wall_total_ms=6533.209 request_rate=156.738 finish_share_pct=22.074
+hottest_pages=0x2edaf8000:115(w115), 0x2edb4e000:53(w53), 0x24bf86000:51(w49), 0x2edb4d000:20(w20)
+hottest_sites=0x809b1dfe@0x2edaf8000:115(w115), 0x809b1dfe@0x2edb4e000:65(w65), 0xb49827@0x24bf86000:49(w49), 0x809b1dfe@0x2edb4d000:8(w8)
+hottest_contexts=0x809b1dfe@0x2edaf8000:8i/115r(w115) rcx=0x16-0x9a rdx=0xb0-0x4d0 last_rdi=0x2edaf89a0 last_rsi=0x201c29a70
+hottest_buffers=0x26ed58000+21069824:4i/123r/0w/60d/16321c/27924352b/83.567ms, 0x26ed58000+21053440:4i/125r/0w/56d/15490c/25743680b/103.48ms, 0x26cf58000+21069824:4i/92r/0w/44d/0c/20478912b/63.125ms, 0x26cf58000+21053440:3i/71r/0w/32d/0c/14718592b/72.244ms, 0x26cf58000+21086208:2i/39r/0w/20d/0c/9311808b/33.351ms
+slowest_buffers=0x248000000+268451840:8i/58r/56w/58d/58c/55680b/798.178ms, 0x26ed58000+21053440:4i/125r/0w/56d/15490c/25743680b/103.48ms, 0x26ed58000+21069824:4i/123r/0w/60d/16321c/27924352b/83.567ms, 0x26cf58000+21053440:3i/71r/0w/32d/0c/14718592b/72.244ms, 0x26cf58000+21069824:4i/92r/0w/44d/0c/20478912b/63.125ms

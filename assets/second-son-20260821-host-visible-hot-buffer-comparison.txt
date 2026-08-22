@@ -1,0 +1,96 @@
+inFAMOUS Second Son / Steam Deck host-visible hot-buffer result
+Date: 2026-08-21
+Issue: https://github.com/deucebucket/shadPS4/issues/69
+Draft PR: https://github.com/deucebucket/shadPS4/pull/70
+
+Exact candidate source: 79ef69fcd4dfd19085490034b1a47f7ee2cc56a2
+Binary identity: v.0.18.0-97-g79ef69fc
+Binary size: 374420032 bytes
+Binary SHA-256: 02e635abe0056b9bb498917d0af7ee687b5383cf013d264aca8a9544a14b5d7c
+Candidate selector: 20400-20700:1
+Control selector: off
+
+Accepted exact-binary C-A-A-C runs
+
+C1: 20260821-205154-fork
+  final-600 FPS mean/median: 11.055379 / 8.596290
+  final-600 frame-time mean/median: 106.779866 / 116.329000 ms
+  tail-8: 1024 requests, 620 writes, 404 reads, 169714816 downloaded bytes,
+          105958 copies, 2214.698 ms Finish, 9342.114 ms wall,
+          0 direct-host calls / 0 direct-host bytes
+  clean screenshot: CUSA00223_20260821_205401_367_game_000000.png
+  screenshot SHA-256: 9286268ae5d0d56f6849a14138323459253c176ee342d7567bc1ea89ea083279
+
+A1: 20260821-205416-fork
+  final-600 FPS mean/median: 11.065885 / 8.920300
+  final-600 frame-time mean/median: 106.705927 / 112.104500 ms
+  tail-8: 1024 requests, 351 writes, 673 reads, 131166976 downloaded bytes,
+          36697 copies, 1500.215 ms Finish, 6560.654 ms wall,
+          149 direct-host calls / 64969280 direct-host bytes
+  selected one anchor at 0x26cf58000; 9 bounded lineage replacements
+  clean screenshot: CUSA00223_20260821_205633_749_game_000000.png
+  screenshot SHA-256: e95f262ae6dd4270235f869859756084a179034e700e490aa55ea0eea624178b
+
+A2: 20260821-205647-fork
+  final-600 FPS mean/median: 10.728770 / 8.663240
+  final-600 frame-time mean/median: 106.438697 / 115.431500 ms
+  tail-8: 1024 requests, 524 writes, 500 reads, 110745728 downloaded bytes,
+          41590 copies, 1442.164 ms Finish, 6533.209 ms wall,
+          116 direct-host calls / 53664384 direct-host bytes
+  selected one anchor at 0x26cf58000; 8 bounded lineage replacements
+  clean screenshot: CUSA00223_20260821_205846_027_game_000000.png
+  screenshot SHA-256: d1f3e622a94cf8bdd4e397159d79d12c7ba4486a306029cd17a17e31325a9972
+
+C2: 20260821-205904-fork
+  final-600 FPS mean/median: 10.854975 / 9.945445
+  final-600 frame-time mean/median: 105.949275 / 100.548500 ms
+  tail-8: 1024 requests, 486 writes, 538 reads, 169792256 downloaded bytes,
+          103608 copies, 2134.875 ms Finish, 9090.322 ms wall,
+          0 direct-host calls / 0 direct-host bytes
+  clean screenshot: CUSA00223_20260821_210121_586_game_000000.png
+  screenshot SHA-256: 14b764db3ac242e335cd3cfbda50edaae7f3e67a4ff1187de9d9adda838851a0
+
+Two-run final-600 averages
+
+Control:
+  FPS mean/median: 10.955177 / 9.270867
+  frame-time mean/median: 106.364570 / 108.438750 ms
+
+Candidate:
+  FPS mean/median: 10.897327 / 8.791770
+  frame-time mean/median: 106.572312 / 113.768000 ms
+
+Candidate versus control:
+  FPS mean: -0.528056%
+  FPS median: -5.167774%
+  frame-time mean: +0.195311%
+  frame-time median: +4.914525%
+  tail-8 downloaded bytes: -28.745901%
+  tail-8 copies: -62.643272%
+  tail-8 Finish time: -32.352463%
+  tail-8 wall time: -28.962927%
+
+Correctness and environment
+
+- All four runs used the exact binary above and the saved fish-cannery scene.
+- All four foreground captures visibly show correctly lit Delsin, the cannery, the movement
+  prompt, and the Escape Sheriff objective; no candidate-only corruption was observed.
+- All four runs registered the controller in slot 0 and initialized gyro/accelerometer.
+- All four opened 48 kHz 8-channel guest audio through the 2-channel output downmix.
+- All four exited 0, dumped the cache, and restored the Deck GPU property to auto.
+- Every readback interval reported zero buffer-table drops.
+- The tail-eight request mix varied between runs, so internal timing deltas are mechanism evidence,
+  not a clean causal FPS attribution.
+
+Excluded discovery runs
+
+- 20260821-203950-fork: exact 20560:1 selector matched zero allocations after cold-run size drift.
+- 20260821-204506-fork: range selected initially, but a replacement object reverted to device-local;
+  later direct-host intervals fell to zero.
+- 20260821-204948-fork: lineage persistence smoke passed, but preceded the controlled C-A-A-C set.
+
+Verdict
+
+REJECT. The mechanism removed substantial copy work but replicated no gameplay-speed win and made
+median FPS/frame time worse. Keep the selector off, close PR 70 unmerged, and retain the result as
+diagnostic evidence only. This does not establish playability or a whole-game improvement.

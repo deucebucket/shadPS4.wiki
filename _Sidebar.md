@@ -39,6 +39,8 @@
 - [Closed unmerged host-visible draft #66](https://github.com/deucebucket/shadPS4/pull/66)
 - [Completed per-buffer contributions #67](https://github.com/deucebucket/shadPS4/issues/67)
 - [Merged contribution counters PR #68](https://github.com/deucebucket/shadPS4/pull/68)
+- [Rejected hot-buffer runtime #69](https://github.com/deucebucket/shadPS4/issues/69)
+- [Closed unmerged hot-buffer draft #70](https://github.com/deucebucket/shadPS4/pull/70)
 
 ## Fork
 

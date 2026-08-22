@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**Merged per-buffer readback counters now show where the live workload is concentrated without changing emulator behavior.** In the exact merged foreground run, two 21,053,440-byte buffers accounted for 96.022646% of downloaded bytes, while a 268,451,840-byte allocation was associated with 57.191277% of observed finish time despite only 0.079405% of bytes. [Issue #67](https://github.com/deucebucket/shadPS4/issues/67) is closed completed and [PR #68](https://github.com/deucebucket/shadPS4/pull/68) is merged at `66b91bb1`. This is diagnosis, not an FPS gain; the game is still not playable.
+**The byte-dominant host-visible buffer prototype reduced internal copy work but made foreground pacing worse.** Across the exact C‑A‑A‑C pair average, the candidate reduced tail-eight downloaded bytes 28.745901%, copies 62.643272%, `Finish` time 32.352463%, and interval wall time 28.962927%. Final-600 median FPS still fell 5.167774% and median frame time rose 4.914525%. [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) is closed not planned and draft [PR #70](https://github.com/deucebucket/shadPS4/pull/70) is closed unmerged. The game is still not playable.
 
-![Per-buffer contribution counters in exact merged foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-hud.png)
+![Rejected host-visible hot-buffer candidate in correct foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-clean.png)
 
-The 1,467,553-byte HUD screenshot has SHA-256 `eb587e598147930233b33f7352c7bac35d2a03e524c618755dfb26336549b68a`. It proves the exact merged build reached visible Delsin gameplay in the correctly lit cannery. The captured 9 FPS and 10.00 whole-run median are context only, not a performance improvement.
+The 3,172,162-byte A1 screenshot has SHA-256 `e95f262ae6dd4270235f869859756084a179034e700e490aa55ea0eea624178b`. It proves correct lighting, Delsin, the cannery, movement prompt, objective, and foreground reachability with the candidate active. It does not prove a speedup.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the fixed 48-slot counter table recorded 1,024 tail-eight requests, 137,825,088 downloaded bytes, and zero drops. Two roughly 21 MiB buffers dominated byte traffic.
-- **What it means:** there is now a bounded, evidence-based starting point for one-buffer-at-a-time tests instead of selecting by guesswork.
-- **Why:** **per-buffer contribution counters** group reads, writes, copies, bytes, and observed finish time by cached allocation. However, finish time is queue association: a request can wait for earlier work and be charged time it did not cause.
-- **What the next test proves — Unknown:** separate disabled-by-default tests of each high-byte 21 MiB buffer can determine whether either one transfers synthetic host-memory gains into foreground gameplay.
+- **What happened — Proven:** the candidate followed the selected `0x26cf58000` buffer through 9 and 8 replacements, kept direct-host calls nonzero, and substantially reduced measured copy work. It nevertheless lost median foreground performance.
+- **What it means:** the mechanism worked, but it did not make the game faster. Less internal copying is not enough to justify a profile when visible frame pacing regresses.
+- **Why:** **host-visible memory** lets the CPU and GPU access the same mapped allocation, avoiding some staging copies. The tail-eight request mix differed between runs, so lower internal work is mechanism evidence—not clean proof that it caused the FPS result.
+- **What the next test proves — Unknown:** a successor must isolate the remaining frame cost under a more closely matched request mix and reproduce a foreground FPS/frame-time benefit before any profile can be promoted.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source is now merged [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c), with behavior-neutral counters gated by existing readback statistics.
-- **What it means:** the exact 374,401,912-byte merged binary is foreground-proven, and normal readback semantics remain unchanged. The rejected host-visible address selector remains off.
-- **Why:** measuring contributions before changing memory placement prevents another low-coverage candidate from being mistaken for a high-value target.
-- **What the next test proves — Unknown:** each 21 MiB high-byte buffer must be tested alone against an exact control, with timing association treated cautiously.
+- **What happened — Proven:** accepted source is restored to merged [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c). Candidate source `79ef69fcd4dfd19085490034b1a47f7ee2cc56a2` remains only in closed draft PR #70.
+- **What it means:** no host-visible selector is installed or promoted; normal merged readback behavior remains selected.
+- **Why:** correctness and lower copy counters are necessary but not sufficient. A candidate that loses median FPS and frame time does not replace the stable build.
+- **What the next test proves — Unknown:** the next bounded design must explain the gap between reduced copy work and unchanged/slower frames before changing residency again.
 
-Issue #67 completion snapshot: both source worktrees were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`. Stable `deck-runtime` held the exact foreground-tested 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`. The run exited `0` with cache closure; GPU state transitioned `auto` → `high` → verified `auto`; no emulator remained running. The rejected host-visible address profile stayed `off`. Upstream remained fetch-only and untouched.
+Issue #69 completion snapshot: `deck-runtime` and accepted source were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`. Stable `deck-runtime` held the 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`; `sync-clean` held the 374,344,144-byte accepted-source rebuild, SHA-256 `1539cf17d52c43ea415b353723efd7f70d398dc9ccc2a47403401651b393141f`. The selector file was absent, the topic was pruned locally and remotely, GPU state was `auto`, and no emulator remained running. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -69,6 +69,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed balanced external-host benchmark #63](https://github.com/deucebucket/shadPS4/issues/63) / [merged PR #64](https://github.com/deucebucket/shadPS4/pull/64) — synthetic gate passed; only an opt-in runtime prototype is cleared
 - [Rejected selective host-visible runtime issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [closed unmerged draft PR #66](https://github.com/deucebucket/shadPS4/pull/66) — correct foreground path, but 0.157% pacing noise and worse readback timing
 - [Completed per-buffer readback counters #67](https://github.com/deucebucket/shadPS4/issues/67) / [merged PR #68](https://github.com/deucebucket/shadPS4/pull/68) — two 21 MiB buffers dominate bytes; finish timing remains associative
+- [Rejected byte-dominant host-visible issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [closed unmerged draft PR #70](https://github.com/deucebucket/shadPS4/pull/70) — copy work fell, but final-600 median FPS regressed 5.167774%
 
 ## Snapshot
 
@@ -104,6 +105,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Balanced external-host benchmark | Direct path reduced cross-run median submit-to-fence time at all three sizes; no median GPU-fill regression | [Issue #63](https://github.com/deucebucket/shadPS4/issues/63) / [PR #64](https://github.com/deucebucket/shadPS4/pull/64) |
 | Selective host-visible runtime | Rejected: one buffer covered 0.514% of candidate bytes; FPS +0.157% noise, finish +2.868% worse | [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [PR #66](https://github.com/deucebucket/shadPS4/pull/66) |
 | Per-buffer readback contributions | Merged: two 21 MiB buffers account for 96.022646% of tail-eight bytes; zero table drops | [Issue #67 result](https://github.com/deucebucket/shadPS4/issues/67#issuecomment-5377055153) / [PR #68](https://github.com/deucebucket/shadPS4/pull/68) |
+| Byte-dominant host-visible runtime | Rejected: bytes −28.745901% and copies −62.643272%, but median FPS −5.167774% and frame time +4.914525% | [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [PR #70](https://github.com/deucebucket/shadPS4/pull/70) |
 
 ## Next gates
 
@@ -118,13 +120,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 9. Keep the scoped-barrier selector at `0`. Before revisiting, instrument why finish/wait cost remains after scope reduction and require both candidate runs to beat the matched controls.
 10. Keep the write-discard probe `off` during normal play. Do not implement a broad bypass: more than 93% of dirty requests still needed old GPU data. A future candidate must first prove a narrowly identifiable class of complete overwrites.
 11. Keep upstream fetch-only and integrate reviewed changes through the owned fork. The current source graph is zero commits behind; do not mistake source synchronization or a smoke-run median for a performance improvement.
-12. Keep the rejected general host-visible address selector off. Use the merged contribution counters to test `0x26ed58000` and `0x26cf58000` one at a time behind a new disabled selector. Preserve exact controls, and do not treat the 256 MiB allocation's associated finish time as causal without an ordering experiment.
+12. Keep the host-visible selector file absent. Do not promote the rejected `0x26cf58000` lineage candidate despite its copy-work reduction. A successor must first isolate remaining wait/queue cost under a matched request mix, then reproduce a foreground FPS/frame-time benefit before profile or code retention.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the failed low-coverage prototype is removed, and merged behavior-neutral counters now show that two 21 MiB buffers dominate downloaded bytes.
-- **What it means:** the next experiment has evidence-based targets, while normal readback behavior stays intact. The 10 FPS diagnostic context is still not playable.
-- **Why:** byte contribution is direct evidence of workload coverage; observed finish time is only associated with the current sequential queue position and cannot by itself identify the cause of waiting.
-- **What the next test proves — Unknown:** one-buffer-at-a-time A/B will show whether either high-byte allocation can reduce live readback work without harming GPU access or foreground pacing.
+- **What happened — Proven:** the targeted host-visible path stayed active through buffer replacement and sharply reduced internal copy counters, but the controlled pair average made median gameplay pacing worse.
+- **What it means:** the draft is rejected, the selector is absent, and the stable source/runtime remain selected. Approximately 9–10 FPS is still not playable.
+- **Why:** fewer downloaded bytes and copies do not guarantee shorter frames when queue waits and request mix also change. Internal counters cannot overrule the matched foreground result.
+- **What the next test proves — Unknown:** a future diagnostic must explain which remaining waits land on the critical frame path before another residency experiment is worth retaining.

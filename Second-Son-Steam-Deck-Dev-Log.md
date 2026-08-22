@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Merged per-buffer readback counters now identify two 21,053,440-byte allocations that together account for 96.022646% of downloaded bytes in the selected tail, without changing readback behavior.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The first byte-dominant host-visible-buffer experiment reduced copy work but failed its foreground performance gate.
 
-The game is still **not playable**. Issue #67 is closed completed and PR #68 is merged at `66b91bb1`. The 10.00-FPS median and 9-FPS HUD are diagnostic context only; startup inflated the 25.06 whole-run mean, and no speedup is claimed.
+The game is still **not playable**. Issue #69 is closed not planned and draft PR #70 is closed unmerged. Across the exact C‑A‑A‑C pair average, candidate median FPS fell 5.167774% and median frame time rose 4.914525%; no profile was promoted.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the exact merged foreground run recorded 1,024 tail-eight requests, 137,825,088 downloaded bytes, and zero drops in a fixed 48-slot table. Two approximately 21 MiB buffers supplied 96.022646% of the bytes.
-- **What it means:** the next runtime work can begin with one high-byte buffer at a time instead of selecting by guesswork.
-- **Why:** the counter groups reads, writes, copies, bytes, and observed finish time by cached allocation. The large 256 MiB allocation's high finish share is queue association, not proof that it caused the wait.
-- **What the next test proves — Unknown:** separate disabled selectors for each high-byte buffer can test whether broad traffic coverage transfers the synthetic advantage into correct foreground gameplay.
+- **What happened — Proven:** the candidate followed the selected buffer across replacement objects and reduced tail-eight bytes 28.745901% and copy count 62.643272%, but median foreground FPS regressed.
+- **What it means:** the host-visible mechanism was active and visually correct, yet it did not make gameplay faster. The candidate is rejected.
+- **Why:** host-visible memory can remove staging-copy work, but the frame still depends on other GPU and synchronization work. Request mix also varied, so the internal reductions are mechanism evidence rather than causal proof of frame performance.
+- **What the next test proves — Unknown:** a future diagnostic must find which remaining wait is on the critical frame path and reproduce an FPS/frame-time benefit under a more closely matched request mix.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2259,6 +2259,111 @@ The 256 MiB allocation is not automatically responsible for 57% of the wait. `Fi
 
 Decision: **begin one-buffer-at-a-time experiments with the two high-byte 21 MiB allocations. Treat finish-time rankings as association until queue ordering proves causation.**
 
+## Byte-dominant host-visible buffer rejected — issue #69 / closed PR #70 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the candidate kept one high-byte buffer anchored at `0x26cf58000` in host-visible memory through replacement objects. Tail-eight downloaded bytes, copies, `Finish` time, and interval wall time all fell, but the two-run average lost 5.167774% median FPS and added 4.914525% median frame time.
+- **What it means:** the memory path worked and rendered correctly, but it did not make the game faster. The draft was closed without merge and no runtime profile was promoted.
+- **Why:** **host-visible memory** is mapped memory that both the CPU and GPU can access, which can remove staging-copy work. Frames also depend on GPU execution, synchronization, and request timing; the request mix varied between runs, so lower internal counters cannot be treated as a causal FPS win.
+- **What the next test proves — Unknown:** before changing buffer residency again, a bounded diagnostic must identify which remaining queue/wait cost lands on the critical frame path under a more closely matched request mix.
+
+### Experiment identity and scope
+
+- [Issue #69](https://github.com/deucebucket/shadPS4/issues/69): closed not planned
+- [Draft PR #70](https://github.com/deucebucket/shadPS4/pull/70): closed, draft, unmerged
+- Development commits: `796ce66a`, `2aab9ef6`, final `79ef69fcd4dfd19085490034b1a47f7ee2cc56a2`
+- Exact experimental identity: `v.0.18.0-97-g79ef69fc`
+- Exact binary: 374,420,032 bytes; SHA-256 `02e635abe0056b9bb498917d0af7ee687b5383cf013d264aca8a9544a14b5d7c`
+- Candidate selector: `20400-20700:1`; control selector: `off`
+
+The candidate selected one allocation lineage anchored at `0x26cf58000`. “Lineage” means the experiment followed the logical buffer when the emulator replaced its backing object instead of assuming one allocation object lived forever. A1 recorded 9 bounded lineage replacements and A2 recorded 8; both candidates still had nonzero direct-host calls in the final tail.
+
+Three earlier runs were deliberately excluded from the controlled result:
+
+- `20260821-203950-fork`: the exact selector missed after cold-run allocation-size drift.
+- `20260821-204506-fork`: selection was initially active, but a replacement object reverted to device-local memory and later direct-host intervals fell to zero.
+- `20260821-204948-fork`: lineage persistence smoke passed, but this run preceded the controlled C‑A‑A‑C sequence.
+
+These runs were useful for making the experiment valid; they were not folded into its performance result.
+
+### Foreground correctness proof
+
+All four controlled runs used the exact binary above and the saved Fish Cannery scene. Every clean capture shows correct lighting, Delsin, the cannery, movement prompt, and `ESCAPE SHERIFF` objective. Every run registered controller slot 0, initialized gyro and accelerometer, opened the 48 kHz 8-channel guest mix through stereo output, exited `0`, closed the cache, restored the GPU property to `auto`, and reported zero contribution-table drops.
+
+| C1 control | A1 candidate |
+|---|---|
+| ![C1 clean foreground control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c1-clean.png) | ![A1 clean foreground candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-clean.png) |
+
+| A2 candidate | C2 control |
+|---|---|
+| ![A2 clean foreground candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-clean.png) | ![C2 clean foreground control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c2-clean.png) |
+
+### Exact C‑A‑A‑C result
+
+The performance decision uses the final 600 MangoHud samples from each run. All four runs used the same experimental binary; only the candidate selector changed.
+
+| Leg | Run | Final-600 mean FPS | Median FPS | Mean frame time | Median frame time |
+|---|---|---:|---:|---:|---:|
+| C1 | `20260821-205154-fork` | 11.055379 | 8.596290 | 106.779866 ms | 116.329000 ms |
+| A1 | `20260821-205416-fork` | 11.065885 | 8.920300 | 106.705927 ms | 112.104500 ms |
+| A2 | `20260821-205647-fork` | 10.728770 | 8.663240 | 106.438697 ms | 115.431500 ms |
+| C2 | `20260821-205904-fork` | 10.854975 | 9.945445 | 105.949275 ms | 100.548500 ms |
+
+| Two-run average | Mean FPS | Median FPS | Mean frame time | Median frame time |
+|---|---:|---:|---:|---:|
+| Control | 10.955177 | 9.270867 | 106.364570 ms | 108.438750 ms |
+| Candidate | 10.897327 | 8.791770 | 106.572312 ms | 113.768000 ms |
+| Candidate versus control | **−0.528056%** | **−5.167774%** | **+0.195311%** | **+4.914525%** |
+
+The candidate did not meet the performance gate. It was slower on the two pacing measures that matter most here: median FPS and median frame time.
+
+### Tail-eight mechanism evidence
+
+| Leg | Requests | Writes / reads | Downloaded bytes | Copies | `Finish` | Interval wall | Direct-host calls / bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| C1 | 1,024 | 620 / 404 | 169,714,816 | 105,958 | 2,214.698 ms | 9,342.114 ms | 0 / 0 |
+| A1 | 1,024 | 351 / 673 | 131,166,976 | 36,697 | 1,500.215 ms | 6,560.654 ms | 149 / 64,969,280 |
+| A2 | 1,024 | 524 / 500 | 110,745,728 | 41,590 | 1,442.164 ms | 6,533.209 ms | 116 / 53,664,384 |
+| C2 | 1,024 | 486 / 538 | 169,792,256 | 103,608 | 2,134.875 ms | 9,090.322 ms | 0 / 0 |
+
+Candidate pair-average deltas were downloaded bytes **−28.745901%**, copies **−62.643272%**, `Finish` time **−32.352463%**, and wall time **−28.962927%**. This proves the selected mechanism removed substantial measured copy work. It does **not** prove a causal timing win: the read/write request mix differed between legs, and queue-associated `Finish` time can include earlier work. The matched foreground pacing result remains the promotion decision.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [C1 clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c1-clean.png) | 3,176,409 bytes | `9286268ae5d0d56f6849a14138323459253c176ee342d7567bc1ea89ea083279` |
+| [A1 clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-clean.png) | 3,172,162 bytes | `e95f262ae6dd4270235f869859756084a179034e700e490aa55ea0eea624178b` |
+| [A2 clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-clean.png) | 3,153,679 bytes | `d1f3e622a94cf8bdd4e397159d79d12c7ba4486a306029cd17a17e31325a9972` |
+| [C2 clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c2-clean.png) | 3,182,797 bytes | `14b764db3ac242e335cd3cfbda50edaae7f3e67a4ff1187de9d9adda838851a0` |
+| [Exact C‑A‑A‑C comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-comparison.txt) | 4,502 bytes | `b78e8684dec7cd2af75e026084f401a061fa3241037f2b91b427aac9df3d01ba` |
+| [C1 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c1-performance-summary.txt) | 1,067 bytes | `2e30590d9f2e9865016fc98b36c1f95f2c659cfe76c4512bcd89032397aa7973` |
+| [C1 tail-eight readbacks](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c1-readback-tail8.txt) | 1,778 bytes | `1721de64d507204eee7ba8530b0e2ec8c395b08a6ac5fbbdbc2ffaa379f6f861` |
+| [C1 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c1-system.txt) | 5,747 bytes | `5488e5afeea01ef013b9d2bbc6b890edcb70cb52ef47a63e4e07c0eaecfd1e6a` |
+| [A1 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-performance-summary.txt) | 1,067 bytes | `782cca2b27ee1d11055e02a3399b051a1a185f1bd09e9e23348e7d2c945c5f70` |
+| [A1 tail-eight readbacks](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-readback-tail8.txt) | 1,889 bytes | `23e62052de67d19051d4ea54176a7bbf4caa9ccb2395f194b758ec05d77ffe38` |
+| [A1 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-system.txt) | 5,757 bytes | `75fdda387bf09f48200bcd60264c73f27fc7fa2532441127a4b1c508701b05ad` |
+| [A1 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-console.log.gz) | 27,710 bytes | `565ccf9374a3d6cf9b44ddd4319ab928ab5cb020443248eed84ae802965f1136` |
+| [A2 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-performance-summary.txt) | 1,067 bytes | `2a1209e32fcff252a312d7c54bdb78bf6a93f85f8f3d581dd23d699aeb9b07d5` |
+| [A2 tail-eight readbacks](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-readback-tail8.txt) | 1,763 bytes | `6b4ef394f5b38e6926a8f73e76fd93e59add3b3af96967c1a71a3e00479990e5` |
+| [A2 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-system.txt) | 5,757 bytes | `f96f191380f77820aab358aa7e1eea1cab010775e946908fc9361c48564f5007` |
+| [A2 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a2-console.log.gz) | 24,854 bytes | `c18924d50b65a34589a042a2718e9edab005864d4668fcd2b8433f799eda36f1` |
+| [C2 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c2-performance-summary.txt) | 1,067 bytes | `c2569377536aa18a2ce8dc9fcb047060303b8bfa53a6c6a7f66a235d1c78d0d6` |
+| [C2 tail-eight readbacks](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c2-readback-tail8.txt) | 1,725 bytes | `777424ea23b147c17149eca6b9da3d4b1e6de625dbcdf05e1bac0a69965c0be8` |
+| [C2 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-c2-system.txt) | 5,747 bytes | `b3be96f5d220f2921ed2749dc90995a2cade5d96c9b8209983f4a2e45b138fe7` |
+
+### Decision and restored state
+
+- Verdict: **rejected despite substantial copy-work reduction**; no merge, no profile promotion, and no FPS/playability claim.
+- Issue #69: closed not planned; draft PR #70: closed unmerged; topic pruned locally and remotely.
+- Accepted source: `66b91bb1f97a903987902b0a788f98830beb1c2c` in both clean source worktrees.
+- Stable `deck-runtime` binary: 374,401,912 bytes; SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`.
+- `sync-clean` accepted-source rebuild: 374,344,144 bytes; SHA-256 `1539cf17d52c43ea415b353723efd7f70d398dc9ccc2a47403401651b393141f`.
+- Completion state: selector file absent, GPU `auto`, no emulator running.
+
+Decision: **do not revive this lineage selector from its copy-counter result. Explain the remaining frame-critical wait first, then require repeatable matched foreground pacing before retaining another residency prototype.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2311,6 +2416,7 @@ Decision: **begin one-buffer-at-a-time experiments with the two high-byte 21 MiB
 - [Issue #63](https://github.com/deucebucket/shadPS4/issues/63) closed completed and [PR #64](https://github.com/deucebucket/shadPS4/pull/64) merged the balanced standalone external-host benchmark at `0ab0da5557ab05c08aa1698e1570fbc9ef63df74`; ten replicates favored direct import at every size without a median GPU-fill regression.
 - [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) closed not planned and draft [PR #66](https://github.com/deucebucket/shadPS4/pull/66) closed unmerged after the one-buffer host-visible runtime path covered only 0.514% of candidate bytes, changed pacing by +0.157% noise, and worsened readback finish time.
 - [Issue #67](https://github.com/deucebucket/shadPS4/issues/67) closed completed and [PR #68](https://github.com/deucebucket/shadPS4/pull/68) merged behavior-neutral per-buffer contribution counters at `66b91bb1f97a903987902b0a788f98830beb1c2c`; the exact foreground run recorded zero table drops and showed that two 21,053,440-byte buffers accounted for 96.022646% of tail-eight downloaded bytes.
+- [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) closed not planned and draft [PR #70](https://github.com/deucebucket/shadPS4/pull/70) closed unmerged after the byte-dominant host-visible candidate reduced tail-eight copy work but regressed the two-run average median FPS 5.167774% and median frame time 4.914525%.
 
 ## Current work map
 
@@ -2372,6 +2478,8 @@ Decision: **begin one-buffer-at-a-time experiments with the two high-byte 21 MiB
 | [Host-visible runtime draft PR #66](https://github.com/deucebucket/shadPS4/pull/66) | Closed; unmerged | Correct foreground prototype rejected; selector restored off |
 | [Per-buffer contribution issue #67](https://github.com/deucebucket/shadPS4/issues/67) | Closed; completed | Forty-eight-slot foreground accounting identified the two buffers that dominate downloaded bytes |
 | [Per-buffer contribution PR #68](https://github.com/deucebucket/shadPS4/pull/68) | Merged | Behavior-neutral counters behind existing statistics; exact merged foreground proof |
+| [Byte-dominant host-visible issue #69](https://github.com/deucebucket/shadPS4/issues/69) | Closed; not planned | Copy work fell, but median foreground pacing regressed |
+| [Hot-buffer draft PR #70](https://github.com/deucebucket/shadPS4/pull/70) | Closed; unmerged | Correct lineage-aware prototype rejected; no selector promoted |
 
 ### RR — Really Readable rundown
 
@@ -2388,10 +2496,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** merged contribution counters found that two 21 MiB buffers generated 96.022646% of tail-eight downloaded bytes, with zero counter-table drops.
-- **What it means:** the previous low-coverage guess has been replaced by two measured targets. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** a buffer's byte contribution tells us where transfer volume is concentrated. Its associated finish time is not yet causal because a sequential queue can charge a request for earlier work.
-- **What the next test proves — Unknown:** testing each high-byte buffer alone against an exact control will show whether either target can turn the standalone host-memory advantage into a foreground pacing benefit.
+- **What happened — Proven:** the lineage-aware high-byte candidate reduced measured copy work, but its two-run average lost 5.167774% median FPS and added 4.914525% median frame time.
+- **What it means:** the selector is removed, the draft is closed unmerged, and accepted source stays at `66b91bb1`. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** internal copy and queue counters are intermediate signals. They matter only if the full frame becomes faster under comparable foreground conditions.
+- **What the next test proves — Unknown:** the next diagnostic must identify which remaining wait is frame-critical under a more closely matched request mix before another residency prototype is justified.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2404,7 +2512,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
 10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
 11. Keep upstream fetch-only and route reviewed syncs through `deucebucket/shadPS4`. Source is currently zero commits behind; future ancestry changes need the same build and foreground correctness gate, separate from performance claims.
-12. Keep `host-visible-buffer-address.txt=off` and `host-visible-buffer-max-kb.txt=512`. Test `0x26ed58000` and `0x26cf58000` one at a time behind a new disabled selector, with an exact control, foreground correctness, readback timing, and matched FPS/frame-time evidence. Treat the 256 MiB allocation's large associated finish time as non-causal until queue ordering is separately proved.
+12. Keep the host-visible selector file absent. Do not restore the rejected `0x26cf58000` lineage candidate from its lower copy counters. A successor must first isolate remaining queue/wait cost under a matched request mix, then reproduce a foreground FPS/frame-time benefit before code or profile retention.
 
 ## How to reproduce benchmarks
 
