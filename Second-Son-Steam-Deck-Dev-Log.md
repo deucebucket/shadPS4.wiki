@@ -1,23 +1,23 @@
 # inFAMOUS Second Son — Steam Deck Dev Log
 
-Last updated: **2026-08-21**
+Last updated: **2026-08-22**
 
 ## Status at a glance
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Merged command-envelope timestamps now measure the GPU work recorded before the readback copy as well as the copy itself.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Corrective PR #82 now makes the bounded `budget256` early-submit profile independent from phase-timing diagnostics.
 
-The game is still **not playable**. Issue #77 is closed completed and PR #78 is merged at `5768b748`. The exact merged tail measured 3,248.368 ms before readback and 34.593 ms in the barrier/copy; the 3,285.313 ms GPU envelope covered 87.696% of the 3,746.271 ms host wait. This is diagnostic evidence, not an FPS improvement.
+The game is still **not playable**. Issues #79/#81 are closed completed and PRs #80/#82 are merged. Corrected phase-off C-A-A-C evidence improved two-run average settled median FPS from 8.569275 to 10.012475 (+16.841565%). This is a stationary-cannery improvement around 10 FPS—not 30 FPS or whole-game proof.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** opt-in command-envelope markers measured from the exact command buffer's start through the precise-readback copy. Feature and merged tails produced 677 and 672 valid samples with zero query failures or slot exhaustions.
-- **What it means:** earlier recorded GPU commands account for about 98.9% of the measured envelope. The copy itself is only about 1.1% of that GPU interval.
-- **Why:** a **command envelope** brackets the full GPU batch containing the readback. The copy sits after substantial work already recorded into that batch.
-- **What the next test proves — Unknown:** the remaining gap between GPU-envelope time and CPU-observed wait must be split among driver/timeline handling and host schedule/sleep/wake costs.
+- **What happened — Proven:** after every 256 successfully emitted guest draw/dispatch operations, the candidate submits accumulated Vulkan work without waiting. PR #82 moved that work tracking outside phase timing, then two phase-off pairs repeated the win.
+- **What it means:** the stable profile can now use `budget256` while phase timing and envelope diagnostics stay off. Exact candidate accounting equals early-submit count × 256 operations.
+- **Why:** an **early submit** sends a smaller GPU batch sooner, so a later precise readback inherits less unsubmitted backlog while retaining its normal synchronization and writeback path.
+- **What the next test proves — Unknown:** moving-camera, traversal, combat, and longer-session tests must establish whether the result generalizes beyond the stationary fish cannery.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2750,6 +2750,143 @@ The uncompressed feature console is 238,373 bytes, SHA-256 `4cf59f3192fa994fb49e
 
 Decision: **measure the remaining host-versus-GPU gap next; do not optimize the already-small copy span in isolation.**
 
+## Bounded early submits corrected and selected — issues #79/#81, PRs #80/#82 — 2026-08-22
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** PR #80 introduced a bounded early-submit mechanism and produced valid diagnostic-enabled A/B evidence. Its initial claim that the normal Deck profile could select `budget256` was wrong because command-work tracking was initialized only when phase timing was enabled. PR #82 removed that hidden dependency.
+- **What it means:** `budget256` is now genuinely active with phase timing `0`. Two corrected phase-off pairs improved settled median FPS by 16.676680% and 17.006888%, averaging 10.012475 FPS versus 8.569275 for controls.
+- **Why:** an **early submit** hands the current Vulkan command buffer to the driver after a bounded number of guest draw/dispatch operations without waiting. The later precise readback therefore inherits less unsubmitted GPU work, while its finish, copy, writeback, and dirty tracking remain unchanged.
+- **What the next test proves — Unknown:** broader moving-camera, traversal, combat, and longer-session coverage must establish whether the approximately 10 FPS stationary-scene result generalizes without correctness or pacing regressions.
+
+### The PR #80 evidence and the corrected claim
+
+- [Issue #79](https://github.com/deucebucket/shadPS4/issues/79): closed completed; [integration correction](https://github.com/deucebucket/shadPS4/issues/79#issuecomment-5378260563)
+- [PR #80](https://github.com/deucebucket/shadPS4/pull/80): merged at [`6a8be7174c526824e37075c6edb39b1ac5daf3aa`](https://github.com/deucebucket/shadPS4/commit/6a8be7174c526824e37075c6edb39b1ac5daf3aa); [review record](https://github.com/deucebucket/shadPS4/pull/80#pullrequestreview-4999138773)
+- Implementation commit: `6989496306be3b85d9706c56a9d25e27e85f0890`
+- Result-document commit: `bd11bd97e05050d455b6d8af34f246fdfd99b692`
+- Exact tested binary: 374,492,144 bytes; SHA-256 `8ac1d9b3e4def5627d86f5df953c69a7774f1815552e767d2b5005f56c651a1c`
+
+PR #80 counts only successfully emitted guest draw/dispatch commands, resets the count with each new command buffer, and uses the existing submit-without-wait path. The selector is fail-closed: `0` or powers of two from `32` through `4096`; `0` preserves prior behavior. Early-submit attribution is consumed once by the next precise readback.
+
+Its diagnostic-enabled six-run evidence remains valid. The primary two-pair final-600 averages improved median FPS by 8.500%, mean FPS by 8.198%, median frame time by 7.330%, and p95 frame time by 11.008%, while median CPU load rose 10.470%. A third reverse-order pair was excluded from the headline because its 6.062 FPS / 64% GPU-load control was an outlier.
+
+**Correction:** those runs had phase timing and envelope diagnostics active, so command-work tracking existed. In the initial integration, a normal phase-off profile did not initialize that tracking; merely selecting `budget256` there could not activate the mechanism. Therefore PR #80's A/B measurements are retained, but its original normal-profile selection sentence is superseded by issue #81 / PR #82.
+
+### PR #82 makes the budget independent
+
+- [Issue #81](https://github.com/deucebucket/shadPS4/issues/81): closed completed; [exact merged proof](https://github.com/deucebucket/shadPS4/issues/81#issuecomment-5378260436)
+- [PR #82](https://github.com/deucebucket/shadPS4/pull/82): merged at [`71cac5517b16a47225d6334ac12df1ea25aff36a`](https://github.com/deucebucket/shadPS4/commit/71cac5517b16a47225d6334ac12df1ea25aff36a); [review record](https://github.com/deucebucket/shadPS4/pull/82#issuecomment-5378234805)
+- Corrective source commit: `b7bf3f5c706d872298d90f6f289f6dd85e5fc177`
+- Result-document commit: `def69c30fdaf75e98d4c992b776f66273ef182ba`
+- Exact feature binary: 374,495,832 bytes; SHA-256 `b900559a0a5ae8ccd5a5beede45fccf2f9a2cd0ff3a05e8f63e122f26fa18631`
+- Exact merged binary: 374,553,592 bytes; SHA-256 `b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92`; embedded `v.0.18.0-110-g71cac551`
+
+The four-file, 74-insertion/29-deletion correction initializes command accounting independently from timestamps, preserves zero-valued legacy defaults, consumes counters exactly once at the readback boundary, and leaves finish/copy/writeback/dirty tracking intact. Build, diff check, launcher syntax, and four Python tests passed.
+
+### Phase-off C-A-A-C result
+
+All four runs used exact feature binary `b7bf3f5c`, foreground Gamescope, phase split `0`, GPU envelope `0`, the same lit cannery scene, controller slot 0, 48 kHz stereo, cache dump, and exit `0`.
+
+| Label | Run | Budget | Final-600 mean FPS | Median FPS | Median frame time | p95 frame time |
+|---|---|---:|---:|---:|---:|---:|
+| C1 | `20260822-002246-fork` | 0 | 9.023281 | 8.580635 | 116.541500 ms | 133.099300 ms |
+| A1 | `20260822-002523-fork` | 256 | 10.420082 | 10.011600 | 99.883900 ms | 104.891550 ms |
+| A2 | `20260822-002856-fork` | 256 | 10.432013 | 10.013350 | 99.866700 ms | 100.519250 ms |
+| C2 | `20260822-003138-fork` | 0 | 8.728323 | 8.557915 | 116.851000 ms | 185.676000 ms |
+
+Matched-pair median FPS changed by +16.676680% and +17.006888%. Across the two-run averages:
+
+| Metric | Control | `budget256` | Change |
+|---|---:|---:|---:|
+| Mean FPS | 8.875802 | 10.426047 | **+17.465976%** |
+| Median FPS | 8.569275 | 10.012475 | **+16.841565%** |
+| Mean frame time | 118.103828 ms | 96.720273 ms | **−18.105726%** |
+| Median frame time | 116.696250 ms | 99.875300 ms | **−14.414302%** |
+| p95 frame time | 159.387650 ms | 102.705400 ms | **−35.562511%** |
+
+Tail-eight candidate averages reduced precise-readback finish from 2,249.3305 to 549.810 ms (−75.556727%) and current-buffer wait from 2,174.6455 to 499.580 ms (−77.027060%). The controls recorded no early submits. Candidate accounting reconciled exactly:
+
+- A1: 538,858 draws + 52,502 dispatches = 591,360 operations = 2,310 submits × 256.
+- A2: 440,975 draws + 43,633 dispatches = 484,608 operations = 1,893 submits × 256.
+
+This exact equality proves that the independent phase-off mechanism activated at the requested budget rather than merely reading a profile value.
+
+### Four-run foreground screenshot proof
+
+| Run | Screenshot | Size | SHA-256 |
+|---|---|---:|---|
+| C1 | [Control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-c1.png) | 1,308,120 bytes | `9ce6d5559106a7174dc243b8c92ee04208e1b067d7d14fef54bce290972864e6` |
+| A1 | [`budget256`](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-a1.png) | 1,326,172 bytes | `1f61e9b5ba8e92fd610c1d8ae964fc29d138579f826382698d9e964d451c0458` |
+| A2 | [`budget256` repeat](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-a2.png) | 1,319,428 bytes | `913315ee07b7216c14979ccc49d44e65fd75f50d29fb32fdf552745d696fe64c` |
+| C2 | [Control repeat](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-c2.png) | 1,309,892 bytes | `7ef7dc1ba0119fda6e19468820e93ed5acb0817e00a70ca8cfa64cf4003c299a` |
+
+All four show Delsin, the correctly lit cannery, complete geometry, tutorial prompt, objective, and foreground HUD. The candidate captures visibly show 10 FPS; the controls show 8–9 FPS. They support the scene-aligned comparison but do not establish whole-game behavior.
+
+### Exact merged normal-profile proof
+
+![Exact merged `budget256`, phase-off foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-profile.png)
+
+Run `20260822-004117-fork` used the exact merged binary and resolved budget `256` from `readback-work-budget.txt` while phase timing remained default `0`. Its final 600 samples measured 10.01605 median FPS and 99.8397 ms median frame time. Tail-eight accounting recorded 3,126 early submits and exactly 800,256 operations. Controller slot 0, 48 kHz stereo, cache dump, exit `0`, and GPU restoration from `high` to `auto` were verified.
+
+The 1,318,934-byte screenshot, SHA-256 `2f351c4cf5ece98713f5d20dc8958dc8613d866e37d9b5a596a67f210234274f`, shows correct foreground rendering and a visible 10 FPS overlay. It is exact merged-source/profile proof, not 30 FPS or whole-game playability evidence.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Historical PR #80 comparison—selection paragraph superseded](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-early-submit-pr80-comparison.txt) | 7,595 bytes | `b27ee217cd85b78869f7531593bacd122a3c7f31ee9bc2214446f44539428f1f` |
+| [Corrected phase-off C-A-A-C comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-comparison.txt) | 4,391 bytes | `7dbac519f7855db311f7236b0185c1cc51140a5a192f265f3d7469d4c6a34fb7` |
+| [C1 control screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-c1.png) | 1,308,120 bytes | `9ce6d5559106a7174dc243b8c92ee04208e1b067d7d14fef54bce290972864e6` |
+| [A1 `budget256` screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-a1.png) | 1,326,172 bytes | `1f61e9b5ba8e92fd610c1d8ae964fc29d138579f826382698d9e964d451c0458` |
+| [A2 `budget256` screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-a2.png) | 1,319,428 bytes | `913315ee07b7216c14979ccc49d44e65fd75f50d29fb32fdf552745d696fe64c` |
+| [C2 control screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-c2.png) | 1,309,892 bytes | `7ef7dc1ba0119fda6e19468820e93ed5acb0817e00a70ca8cfa64cf4003c299a` |
+| [Exact merged normal-profile screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-profile.png) | 1,318,934 bytes | `2f351c4cf5ece98713f5d20dc8958dc8613d866e37d9b5a596a67f210234274f` |
+| [Exact merged performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-performance.txt) | 1,065 bytes | `7ff01de3dff1d79364b514169b948570cabbf90c0c845268a09ca8fe0ef471d5` |
+| [Exact merged system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-system.txt) | 5,851 bytes | `f0d30d1aecba7bee2f0a55193a4f5a9751a74f7982af7cf52381109fc5563aff` |
+| [Exact merged compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-console.log.gz) | 35,588 bytes | `9004609f28822d8d6a10457032894a76b1bef25b262de951fe924f6695a444dc` |
+
+The uncompressed exact merged console is 360,028 bytes, SHA-256 `d8522c80e56f65d424260f5810b4dc8f43ae73f9ad96adc262a7e14cec3d993d`.
+
+### Decision and completion snapshot
+
+- Preserve PR #80's diagnostic-on A/B as valid evidence; mark its initial normal-profile selection claim superseded.
+- Accept PR #82's integration correction and select `budget256` with phase timing `0`.
+- Keep the code/launcher default fail-closed and do not weaken the existing readback synchronization or writeback semantics.
+- Interpret the result as a repeated stationary-scene improvement around 10 FPS—not 30 FPS, whole-game proof, or playable completion.
+- Completion snapshot: issues #79/#81 closed completed; PRs #80/#82 merged; topics pruned; source worktrees clean/synchronized; stable profile `budget256` / phase `0`; GPU restored to `auto` after the accepted run.
+
+Decision: **retain `budget256` for the current Deck profile and move to broader gameplay validation before making stronger performance claims.**
+
+## Adjacent work-budget calibration keeps 256 — issue #83 — 2026-08-22
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the exact merged build ran the same phase-off cannery scene with early-submit budgets 256, 128, and 512. All three rendered correctly, reconciled every submit to its exact budget, registered controller and audio, restored GPU state, and exited `0`.
+- **What it means:** neither neighboring power-of-two value beat 256. Budget 128 changed settled median FPS by −0.068390%; budget 512 changed it by −0.079872%.
+- **Why:** a smaller budget submits more often and a larger budget leaves more work queued. In this scene, moving either direction slightly reduced mean FPS and did not improve the median.
+- **What the next test proves — Unknown:** retain 256 and test a different measured bottleneck or broader gameplay. Repeating losing adjacent values would not advance the current decision.
+
+[Issue #83](https://github.com/deucebucket/shadPS4/issues/83) is closed not planned with [the exact result record](https://github.com/deucebucket/shadPS4/issues/83#issuecomment-5378297262). This was a profile calibration on merged source `71cac5517b16a47225d6334ac12df1ea25aff36a`, not a source change: no branch, commit, or PR was created. The exact 374,553,592-byte binary had SHA-256 `b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92`.
+
+| Budget | Run | Final-600 mean FPS | Median FPS | Median frame time | Change from 256 mean / median FPS |
+|---:|---|---:|---:|---:|---:|
+| **256 selected** | `20260822-004117-fork` | 10.504047 | 10.016050 | 99.839700 ms | control |
+| 128 | `20260822-004628-fork` | 10.386751 | 10.009200 | 99.907650 ms | −1.116677% / −0.068390% |
+| 512 | `20260822-004920-fork` | 10.353676 | 10.008050 | 99.919800 ms | −1.431554% / −0.079872% |
+
+The readback tails varied with request mix and do not override the scene-aligned FPS decision. Exact accounting still passed: the tail-eight work per submit was 256.0, 128.0, and 512.0 at the corresponding settings. All runs kept phase timing and command-envelope diagnostics off.
+
+| Evidence | Size | SHA-256 |
+|---|---:|---|
+| [Exact calibration record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-work-budget-calibration.txt) | 3,246 bytes | `57bda454179bdd42a65cf41c39456e3e45f0db30e1e91d47e7916ca2bf191a7e` |
+| [Budget-128 foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-work-budget-128.png) | 1,325,614 bytes | `800a949dc0f64e5adbe3615cfd9c3dab17e9f934704d5195a5fc8f3b1ed8e493` |
+| [Budget-512 foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-work-budget-512.png) | 1,323,492 bytes | `ffb939deae720f7ad6522583777917d68cd55f5e1127f051d3cd4c5ccd3d68ce` |
+
+Both new screenshots show the same correctly lit cannery, Delsin, complete geometry, tutorial prompt, objective, and a visible 10 FPS overlay. They prove correctness and scene alignment, not playability.
+
+Decision: **retain `budget256`; do not promote 128 or 512, and do not describe this negative calibration as another speedup.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2807,6 +2944,14 @@ Decision: **measure the remaining host-versus-GPU gap next; do not optimize the 
 - [Issue #73](https://github.com/deucebucket/shadPS4/issues/73) closed completed and [PR #74](https://github.com/deucebucket/shadPS4/pull/74) merged optional readback phase timing at `f425f9909f53fa02b91fd46953249c6c296c2959`; the exact merged IPC-stop run split tail-eight finish time into 38.284% prior backlog and 59.703% current-command-buffer wait, with no performance claim.
 - [Issue #75](https://github.com/deucebucket/shadPS4/issues/75) closed completed and [PR #76](https://github.com/deucebucket/shadPS4/pull/76) merged opt-in GPU timestamps at `6cb7425eb782fe5dec1f826e7c76e62be7600cc0`; three foreground tails bounded barrier-through-copy work to 0.895–1.059% of current-buffer host wait, with zero timestamp failures and no performance claim.
 - [Issue #77](https://github.com/deucebucket/shadPS4/issues/77) closed completed and [PR #78](https://github.com/deucebucket/shadPS4/pull/78) merged opt-in command-envelope timestamps at `5768b748c4d1b3c160fe2a700a5578da8291a515`; feature and exact-merge runs showed that about 98.9% of the measured GPU envelope occurs before the readback copy.
+
+### 2026-08-22 — bounded early submits and the phase-off integration correction
+
+- [Issue #79](https://github.com/deucebucket/shadPS4/issues/79) closed completed and [PR #80](https://github.com/deucebucket/shadPS4/pull/80) merged bounded early-submit support at `6a8be7174c526824e37075c6edb39b1ac5daf3aa`. Its diagnostic-enabled C‑A‑A‑C measurements remain valid, but the initial claim that the normal profile had selected the optimization was corrected: work tracking was initialized only while phase timing was enabled.
+- [Issue #81](https://github.com/deucebucket/shadPS4/issues/81) closed completed and corrective [PR #82](https://github.com/deucebucket/shadPS4/pull/82) merged at `71cac5517b16a47225d6334ac12df1ea25aff36a`. It initializes work tracking independently of phase timing, then repeated the C‑A‑A‑C gate with phase timing and command-envelope diagnostics both off.
+- The two corrected phase-off pairs improved settled median FPS by 16.676680% and 17.006888%. Their two-run average moved from 8.569275 to 10.012475 FPS, while median frame time fell 14.414302%.
+- The exact merged profile then reached the same lit cannery scene at 10.01605 median FPS with `budget256`, phase timing `0`, controller slot 0, 48 kHz stereo, cache close, exit `0`, and verified GPU restoration. This is a repeatable stationary-scene result around 10 FPS—not a 30 FPS, whole-game, or playable-performance claim.
+- [Issue #83](https://github.com/deucebucket/shadPS4/issues/83) closed not planned after exact merged-source calibration found both adjacent budgets slightly worse than 256: 128 changed mean/median FPS by −1.116677%/−0.068390%, while 512 changed them by −1.431554%/−0.079872%. No source branch, commit, or PR was created.
 
 ## Current work map
 
@@ -2878,13 +3023,18 @@ Decision: **measure the remaining host-versus-GPU gap next; do not optimize the 
 | [Readback GPU-timestamp PR #76](https://github.com/deucebucket/shadPS4/pull/76) | Merged | Opt-in diagnostic; selector-off creates no query pool or timestamp commands |
 | [Readback command-envelope issue #77](https://github.com/deucebucket/shadPS4/issues/77) | Closed; completed | Earlier recorded GPU commands account for about 98.9% of the measured envelope |
 | [Readback command-envelope PR #78](https://github.com/deucebucket/shadPS4/pull/78) | Merged | Fixed 64×3 opt-in timestamp slots; no additional submit or wait |
+| [Bounded early-submit issue #79](https://github.com/deucebucket/shadPS4/issues/79) | Closed; completed | Diagnostic-on evidence valid; normal-profile selection claim corrected by #81/#82 |
+| [Bounded early-submit PR #80](https://github.com/deucebucket/shadPS4/pull/80) | Merged | Bounded mechanism retained; its original integration assumption is superseded |
+| [Independent work-budget issue #81](https://github.com/deucebucket/shadPS4/issues/81) | Closed; completed | Phase-off C‑A‑A‑C repeated about +16.8% settled median FPS |
+| [Corrective work-budget PR #82](https://github.com/deucebucket/shadPS4/pull/82) | Merged | Work tracking no longer depends on phase timing; `budget256` selected safely |
+| [Work-budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83) | Closed; not planned | Adjacent 128/512 budgets were slightly worse; retain 256 with no source change |
 
 ### RR — Really Readable rundown
 
-- **What happened:** finished fixes are merged, rejected branches remain isolated, and the central milestone/readback issues stay open. Command-envelope timestamps are merged as an opt-in diagnostic, not as an optimization.
-- **What it means:** normal play does not silently allocate envelope resources or record timestamp commands.
-- **Why:** fixed non-reused timeline slots make diagnostic samples auditable without adding a submit or wait, while default-off containment preserves normal behavior.
-- **What the next test proves:** a behavior-neutral follow-up must explain the host wait that remains after subtracting the measured GPU envelope.
+- **What happened:** PR #80 merged bounded early submits, and PR #82 fixed their hidden dependency on phase timing. The corrected phase-off tests repeated a roughly 16.8% settled median-FPS improvement.
+- **What it means:** `budget256` is now a real normal-profile selection. PR #80's diagnostic measurements remain evidence, but its original profile-selection conclusion is superseded.
+- **Why:** the emulator now counts independent GPU work whether or not the optional phase-timing diagnostic is enabled, so every early submit represents 256 tracked operations in normal play too.
+- **What the next test proves:** moving-camera, traversal, combat, and longer sessions must show whether the roughly 10 FPS stationary result survives broader workloads without correctness or pacing regressions.
 
 ### How upstream synchronization is tracked
 
@@ -2894,10 +3044,10 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** merged command-envelope timing found 3,248.368 ms before readback and 34.593 ms in the copy span, with the full GPU envelope covering 87.696% of exact merged host wait.
-- **What it means:** earlier GPU commands dominate the measured envelope. No FPS benefit was tested or shown; the exact merged HUD reads 7 FPS and is not playable.
-- **Why:** the CPU wait extends 460.958 ms beyond the GPU envelope. Driver/timeline processing and host scheduling or wake behavior are plausible contributors, but they are not yet separated.
-- **What the next test proves — Unknown:** behavior-neutral host/timeline timing must identify which part of that gap is actionable without changing submission order.
+- **What happened — Proven:** after PR #82 removed the hidden phase-timing dependency, two phase-off pairs improved median FPS by 16.676680% and 17.006888%. The exact merged `budget256` profile reached 10.01605 settled median FPS with correct rendering, input, audio, shutdown, and operation accounting.
+- **What it means:** bounded early submits are the current selected stationary-scene improvement. Around 10 FPS is still far below real-time gameplay, and the evidence does not cover the whole game.
+- **Why:** each early submit caps independently tracked GPU work at 256 operations, reducing the backlog carried into a precise readback without immediately waiting for that submit.
+- **What the next test proves — Unknown:** broader scene coverage will determine whether the gain persists during movement, traversal, combat, and longer play and whether a new correctness or frame-pacing problem appears.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2915,6 +3065,7 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 14. Keep phase timing off for normal play. Add behavior-neutral counters that decompose work already recorded into the current command buffer; do not label its 59.703% share as pure readback-copy cost.
 15. Keep GPU timestamps off for normal play. Do not optimize the barrier/copy as though it explains the current-buffer wait; first separate earlier recorded GPU work from host wait/wake overhead with behavior-neutral evidence.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding submit/wait boundaries; separate driver/timeline work from host schedule/sleep/wake latency.
+17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering, input, audio, shutdown, and repeated pacing gains before calling it a whole-game or playable result.
 
 ## How to reproduce benchmarks
 

@@ -1,0 +1,74 @@
+Issue 81 / PR 82 — independent early-submit work-budget proof
+Date: 2026-08-22 America/Chicago
+
+Question
+Can budgeted early Vulkan submits remain active when the phase-timing and GPU-envelope diagnostics
+are both off, and does budget 256 repeat the direction measured by PR 80?
+
+Exact feature build
+commit=b7bf3f5c
+description=v.0.18.0-108-gb7bf3f5c
+branch=fix/readback-work-budget-independent
+binary_bytes=374495832
+binary_sha256=b900559a0a5ae8ccd5a5beede45fccf2f9a2cd0ff3a05e8f63e122f26fa18631
+
+All four runs
+- used that exact binary in foreground Gamescope;
+- used the accepted precise-readback window, worker, write-site, GPU-high, and statistics profiles;
+- recorded phase_split=0 and gpu_envelope=0 in every readback interval;
+- reached the same correctly lit fish-cannery tutorial scene with Delsin and complete geometry/text;
+- registered the Steam Deck controller in slot 0;
+- opened the main output at 48000 Hz stereo;
+- dumped the cache and exited with status 0.
+
+Controlled foreground runs — final 600 MangoHud samples
+
+label  run                       budget  samples  fps_mean   fps_median  ft_mean_ms  ft_median_ms  ft_p95_ms  cpu_median  gpu_median
+C1     20260822-002246-fork      0       1329     9.023281   8.580635    111.692379  116.541500    133.099300 36.551700   37.000000
+A1     20260822-002523-fork      256     1321     10.420082  10.011600   96.781768   99.883900     104.891550 42.541450   41.000000
+A2     20260822-002856-fork      256     1374     10.432013  10.013350   96.658777   99.866700     100.519250 42.506100   40.000000
+C2     20260822-003138-fork      0       1229     8.728323   8.557915    124.515276  116.851000    185.676000 55.392200   32.000000
+
+Two-run averages and candidate change
+
+metric             control average  candidate average  change
+fps_mean           8.875802         10.426047          +17.465976%
+fps_median         8.569275         10.012475          +16.841565%
+frametime_mean_ms  118.103828       96.720273          -18.105726%
+frametime_median   116.696250       99.875300          -14.414302%
+frametime_p95_ms   159.387650       102.705400         -35.562511%
+cpu_load_median    45.971950        42.523775          -7.500606%
+gpu_load_median    34.500000        40.500000          +17.391304%
+
+Matched-pair settled medians
+- C1 -> A1: median FPS +16.676680%; median frame time -14.293278%.
+- C2 -> A2 when read in matched values: median FPS +17.006888%; median frame time -14.535006%.
+- The actual chronological order was C1, A1, A2, C2; both pairs agree in direction and magnitude.
+
+Final-eight precise-readback intervals
+
+label  finish_ms  current_wait_ms  wall_ms    early_submits  early_draws  early_dispatches  residual_draws  residual_dispatches
+C1     2344.495   2262.176         10142.285  0              0            0                 0               0
+A1     628.345    574.670          8173.318   2310           538858       52502             24819           6950
+A2     471.275    424.490          6879.760   1893           440975       43633             23553           5463
+C2     2154.166   2087.115         8350.845   0              0            0                 0               0
+
+Candidate versus control two-run averages
+- Finish time: 549.810 ms versus 2249.3305 ms, -75.556727%.
+- Current-command-buffer wait: 499.580 ms versus 2174.6455 ms, -77.027060%.
+- Interval wall time: 7526.539 ms versus 9246.565 ms, -18.601783%.
+- A1 early work: 538858 + 52502 = 591360 = 2310 * 256 exactly.
+- A2 early work: 440975 + 43633 = 484608 = 1893 * 256 exactly.
+- Budget-0 controls do not enable work tracking and recorded zero early submits.
+
+Screenshot evidence
+C1 1308120 bytes sha256 9ce6d5559106a7174dc243b8c92ee04208e1b067d7d14fef54bce290972864e6
+A1 1326172 bytes sha256 1f61e9b5ba8e92fd610c1d8ae964fc29d138579f826382698d9e964d451c0458
+A2 1319428 bytes sha256 913315ee07b7216c14979ccc49d44e65fd75f50d29fb32fdf552745d696fe64c
+C2 1309892 bytes sha256 7ef7dc1ba0119fda6e19468820e93ed5acb0817e00a70ca8cfa64cf4003c299a
+
+Decision
+ACCEPT the integration correction and select work budget 256 with phase timing left off. The
+independent mechanism activated, the counters reconcile exactly, rendering/input/audio/exit stayed
+correct, and two matched pairs repeated a roughly 16.8% settled median-FPS improvement. This is
+stationary-scene proof around 10 FPS, not a 30-FPS result or whole-game playability proof.

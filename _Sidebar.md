@@ -49,6 +49,11 @@
 - [Merged GPU-timestamp PR #76](https://github.com/deucebucket/shadPS4/pull/76)
 - [Completed readback command envelope #77](https://github.com/deucebucket/shadPS4/issues/77)
 - [Merged command-envelope PR #78](https://github.com/deucebucket/shadPS4/pull/78)
+- [Completed bounded early submits #79](https://github.com/deucebucket/shadPS4/issues/79)
+- [Merged bounded-submit PR #80](https://github.com/deucebucket/shadPS4/pull/80)
+- [Completed independent budget #81](https://github.com/deucebucket/shadPS4/issues/81)
+- [Merged corrective budget PR #82](https://github.com/deucebucket/shadPS4/pull/82)
+- [Closed budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83)
 
 ## Fork
 

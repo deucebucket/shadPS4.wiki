@@ -1,0 +1,61 @@
+Issue 83 — independent early-submit budget calibration
+Date: 2026-08-22 America/Chicago
+
+RR — Really Readable rundown
+
+What was tested?
+The accepted merged build and normal phase-timing-off setup were run at adjacent early-submit
+budgets 128, 256, and 512. The stable profile file remained 256; 128 and 512 were temporary
+environment overrides. No source changed.
+
+What happened?
+All three runs reached the same correctly lit cannery tutorial scene, registered controller slot
+0, opened the main 48 kHz stereo output, kept phase timing and the GPU envelope off, reconciled
+every early submit to its exact selected budget, dumped the cache, restored GPU state, and exited 0.
+
+Which value won?
+Neither adjacent value beat 256. Settled medians were effectively tied, but both 128 and 512 were
+slightly lower and both had lower mean FPS. There is no evidence-based reason to replace 256.
+
+What happens next?
+Keep the stable profile at 256 and move to a different bottleneck. More repeats are unnecessary
+because neither adjacent value produced an apparent performance win worth confirming.
+
+Exact merged build
+commit=71cac5517b16a47225d6334ac12df1ea25aff36a
+description=v.0.18.0-110-g71cac551
+binary_bytes=374553592
+binary_sha256=b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92
+
+Final 600 MangoHud samples
+
+budget  run                       samples  fps_mean   fps_median  ft_mean_ms  ft_median_ms  ft_p95_ms  cpu_median  gpu_median
+256     20260822-004117-fork      1537     10.504047  10.016050   96.051379   99.839700     100.808200 42.600900   39.000000
+128     20260822-004628-fork      1398     10.386751  10.009200   97.053846   99.907650     104.315400 43.872500   40.000000
+512     20260822-004920-fork      1207     10.353676  10.008050   97.235701   99.919800     100.612800 42.669600   40.000000
+
+Change relative to selected 256
+
+budget  fps_mean     fps_median   ft_mean      ft_median    cpu_median
+128     -1.116677%   -0.068390%   +1.043678%   +0.068059%   +2.984913%
+512     -1.431554%   -0.079872%   +1.233009%   +0.080229%   +0.161264%
+
+Final-eight readback intervals
+
+budget  finish_ms  current_wait_ms  wall_ms    early_submits  work_per_submit
+256     804.487    735.817          11068.701  3126           256.0
+128     512.751    457.438          8870.339   5096           128.0
+512     834.587    779.552          8216.071   1053           512.0
+
+The readback interval totals vary with the sampled request mix and do not override the settled
+FPS/frame-time decision. Exact work-per-submit reconciliation passed at all three budgets.
+
+Screenshot evidence
+256 merged-profile-256-window.png: 1318934 bytes, SHA-256 2f351c4cf5ece98713f5d20dc8958dc8613d866e37d9b5a596a67f210234274f
+128 budget-128-window.png: 1325614 bytes, SHA-256 800a949dc0f64e5adbe3615cfd9c3dab17e9f934704d5195a5fc8f3b1ed8e493
+512 budget-512-window.png: 1323492 bytes, SHA-256 ffb939deae720f7ad6522583777917d68cd55f5e1127f051d3cd4c5ccd3d68ce
+
+Decision
+RETAIN 256. Both adjacent powers of two are performance-neutral to slightly worse in the settled
+scene. No branch, source commit, or PR was created. This calibration does not change the broader
+result: correct stationary gameplay is around 10 FPS, not yet real-time or whole-game proven.

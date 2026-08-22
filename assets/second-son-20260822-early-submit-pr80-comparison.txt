@@ -1,0 +1,180 @@
+Issue 79 / PR 80 — bounded early GPU submit experiment
+Date: 2026-08-21 through 2026-08-22
+Repository: deucebucket/shadPS4 (development fork only)
+Issue: https://github.com/deucebucket/shadPS4/issues/79
+PR: https://github.com/deucebucket/shadPS4/pull/80
+Topic branch: perf/readback-early-submit
+Implementation commit: 6989496306be3b85d9706c56a9d25e27e85f0890
+Exact tested binary: v.0.18.0-105-g69894963
+Binary size: 374492144 bytes
+Binary SHA-256: 8ac1d9b3e4def5627d86f5df953c69a7774f1815552e767d2b5005f56c651a1c
+
+RR — Really Readable rundown
+
+What changed?
+The candidate counts successfully emitted guest draws and dispatches. At a validated budget of 256
+commands, it submits the current Vulkan command buffer without waiting. The existing precise
+readback still performs its normal Finish and CPU writeback. Budget zero preserves the accepted
+behavior. The launcher and runtime reject values outside zero or powers of two from 32 to 4096.
+
+What does the evidence prove?
+All six exact-binary Gamescope runs reached the same correctly lit fish-cannery tutorial scene.
+Delsin, geometry, tutorial text, and objective remained visible. Each run registered the Deck
+controller in slot zero with gyro and accelerometer, opened the main 48 kHz stereo host output, had
+zero GPU-envelope query failures or slot exhaustion, dumped the cache, and exited with status zero.
+The 256-command budget reduced final-eight readback Finish totals from 1658.647/2341.940 ms in the
+first two controls to 560.821/638.509 ms in their candidates. It issued exactly one submit per 256
+counted commands.
+
+What is the honest performance result?
+The primary two-pair final-600 comparison averages 9.290 candidate versus 8.562 control median FPS,
+an 8.500% improvement. Mean FPS improves 8.198%; median frame time improves 7.330%; p95 frame time
+improves 11.008%. Candidate CPU load is 10.470% higher. A cooled control followed by a hot candidate
+also favored the candidate, but that control was a large 6.062-FPS / 64%-GPU-load outlier, so it is
+reported separately and is not used to inflate the headline result.
+
+What happens next?
+Accept the mechanism as a modest stationary-scene improvement and select budget 256 for the Deck
+profile. Preserve zero as the code and launcher default. This does not make the game real-time or
+prove a whole-game gain: the defensible result remains roughly 9-10 FPS in this scene, not 30 FPS.
+
+Controlled foreground runs — final 600 MangoHud samples
+
+A1 candidate, budget 256
+  run: 20260821-234908-fork
+  FPS median/mean: 8.604570 / 8.919768
+  frame time median/mean/p95/p99 ms: 116.217000 / 115.058060 / 149.684000 / 202.632000
+  CPU/GPU load median: 59.216600 / 34.000000
+  screenshot: early-submit-256-window.png
+  screenshot size/SHA-256: 1321989 / a9c3d8db637fe1c67e255ab17aadbd5d667728730eb50e47592e61d87ef17f9e
+
+C1 control, budget 0
+  run: 20260821-235252-fork
+  FPS median/mean: 8.563320 / 8.403678
+  frame time median/mean/p95/p99 ms: 116.777000 / 122.783982 / 166.514000 / 200.239000
+  CPU/GPU load median: 53.195900 / 34.000000
+  screenshot: early-submit-control-window.png
+  screenshot size/SHA-256: 1323143 / 1acbe792b6d4237e2a407c4cc57033017e8f85131d80feb692a5bb3e50f2ac04
+
+A2 candidate, budget 256
+  run: 20260821-235552-fork
+  FPS median/mean: 9.974620 / 9.314542
+  frame time median/mean/p95/p99 ms: 100.254500 / 109.158396 / 133.580000 / 149.984000
+  CPU/GPU load median: 56.250000 / 36.000000
+  screenshot: early-submit-256-repeat-window.png
+  screenshot size/SHA-256: 1321023 / 1b91e3651dfd0b0d6b7c6d2022d0356dc91f93ac349957401335618b40d4dc31
+
+C2 control, budget 0
+  run: 20260821-235830-fork
+  FPS median/mean: 8.560370 / 8.449108
+  frame time median/mean/p95/p99 ms: 116.817500 / 122.045856 / 151.789000 / 199.773000
+  CPU/GPU load median: 51.327400 / 34.000000
+  screenshot: early-submit-control-repeat-window.png
+  screenshot size/SHA-256: 1319092 / c95af147ea862ecd6ccdd8792f07f200b2f395a67ddcdcf8b6fde41f9e983390
+
+C3 cooled reverse-order control, budget 0
+  run: 20260822-000318-fork
+  FPS median/mean: 6.062120 / 6.667164
+  frame time median/mean/p95/p99 ms: 164.958500 / 156.397811 / 199.846000 / 216.693000
+  CPU/GPU load median: 65.110600 / 64.000000
+  screenshot: early-submit-cooled-control-window.png
+  screenshot size/SHA-256: 1312321 / 3cdf851f8de3a0faf5f76ecf8c164eb2ecae177f01bc48f0f695f24462d561a7
+
+A3 hot reverse-order candidate, budget 256
+  run: 20260822-000540-fork
+  FPS median/mean: 9.996975 / 9.800787
+  frame time median/mean/p95/p99 ms: 100.030500 / 103.343462 / 131.536000 / 149.188000
+  CPU/GPU load median: 43.654800 / 37.000000
+  screenshot: early-submit-cooled-candidate-window.png
+  screenshot size/SHA-256: 1313748 / e2ec6701c1800d8a6042d7f60d1a75c09adf81e28c003cbcbacdfa72ad4e3092
+
+Primary pair deltas, candidate relative to control
+
+A1 versus C1
+  FPS median: +0.481706%
+  FPS mean: +6.141245%
+  frame time median: -0.479546%
+  frame time mean: -6.292289%
+  frame time p95: -10.107258%
+  CPU median: +11.317978%
+
+A2 versus C2
+  FPS median: +16.520898%
+  FPS mean: +10.242899%
+  frame time median: -14.178526%
+  frame time mean: -10.559522%
+  frame time p95: -11.996258%
+  CPU median: +9.590589%
+
+Primary two-pair averages
+  candidate FPS median/mean: 9.289595 / 9.117155
+  control FPS median/mean: 8.561845 / 8.426393
+  candidate frame time median/p95 ms: 108.235750 / 141.632000
+  control frame time median/p95 ms: 116.797250 / 159.151500
+  FPS median delta: +8.500%
+  FPS mean delta: +8.198%
+  frame time median delta: -7.330%
+  frame time p95 delta: -11.008%
+  CPU median delta: +10.470%
+
+Reverse-order outlier pair, reported but excluded from the headline
+
+A3 versus C3
+  FPS median: +64.908893%
+  FPS mean: +47.000845%
+  frame time median: -39.360203%
+  frame time mean: -33.922693%
+  frame time p95: -34.181320%
+  CPU median: -32.952853%
+  interpretation: directionally supportive, but the 6.062-FPS control and 64% median GPU load are
+  too different from C1/C2 to use as the headline estimate.
+
+Final-eight precise-readback intervals
+
+A1 budget 256
+  requests/writes/reads: 1024 / 398 / 626
+  Finish/wall ms: 560.821 / 8507.489
+  current wait / GPU envelope ms: 393.813 / 322.625
+  early submits/work: 2034 / 520704 commands (256.0 each)
+  query failures/slot exhaustion: 0 / 0
+
+C1 budget 0
+  requests/writes/reads: 1024 / 533 / 491
+  Finish/wall ms: 1658.647 / 7548.730
+  current wait / GPU envelope ms: 1186.398 / 1023.212
+  early submits: 0
+  query failures/slot exhaustion: 0 / 0
+
+A2 budget 256
+  requests/writes/reads: 1024 / 457 / 567
+  Finish/wall ms: 638.509 / 9360.091
+  current wait / GPU envelope ms: 453.725 / 368.577
+  early submits/work: 2374 / 607744 commands (256.0 each)
+  query failures/slot exhaustion: 0 / 0
+
+C2 budget 0
+  requests/writes/reads: 1024 / 499 / 525
+  Finish/wall ms: 2341.940 / 10181.591
+  current wait / GPU envelope ms: 1878.176 / 1724.057
+  early submits: 0
+  query failures/slot exhaustion: 0 / 0
+
+C3 budget 0
+  requests/writes/reads: 1024 / 682 / 342
+  Finish/wall ms: 4586.562 / 18135.886
+  current wait / GPU envelope ms: 4255.560 / 2209.095
+  early submits: 0
+  query failures/slot exhaustion: 0 / 0
+
+A3 budget 256
+  requests/writes/reads: 1024 / 481 / 543
+  Finish/wall ms: 689.024 / 9358.768
+  current wait / GPU envelope ms: 479.591 / 424.755
+  early submits/work: 2559 / 655104 commands (256.0 each)
+  query failures/slot exhaustion: 0 / 0
+
+Decision
+
+ACCEPT as a bounded, opt-in mechanism and select budget 256 for this Deck profile. Keep the code
+default zero. The measured improvement is modest and scene-specific; it is not a 30-FPS or
+whole-game playability result.

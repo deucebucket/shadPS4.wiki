@@ -1,6 +1,6 @@
 # shadPS4 Steam Deck development
 
-Last updated: **2026-08-21**
+Last updated: **2026-08-22**
 
 This wiki is the evidence-first development log for the Steam Deck-focused `deucebucket/shadPS4` fork.
 
@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**Command-envelope timestamps now show where most measured GPU time sits.** In the exact merged tail, 3,248.368 ms occurred before the readback barrier/copy, while the copy span was 34.593 ms. The full 3,285.313 ms GPU envelope covered 87.696% of the 3,746.271 ms current-buffer host wait. [Issue #77](https://github.com/deucebucket/shadPS4/issues/77) is closed completed and [PR #78](https://github.com/deucebucket/shadPS4/pull/78) is merged at `5768b748`. This is a diagnostic milestone—not an FPS gain—and the game is still not playable.
+**A bounded 256-operation early-submit profile now works with phase timing off.** Two corrected phase-off pairs improved settled median FPS by 16.676680% and 17.006888%; the two-run average rose from 8.569275 to 10.012475 FPS. [Issue #81](https://github.com/deucebucket/shadPS4/issues/81) is closed completed and corrective [PR #82](https://github.com/deucebucket/shadPS4/pull/82) is merged at `71cac551`. This is a repeatable stationary-cannery improvement around 10 FPS—not 30 FPS, whole-game proof, or fully playable performance.
 
-![Exact merged command-envelope foreground proof with HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-command-envelope-merged-hud.png)
+![Exact merged independent budget256 foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-independent-budget-merged-profile.png)
 
-The 1,464,247-byte screenshot has SHA-256 `90cc1a5b0d3b8b2941cb442f6b658834d696e7acf66185989428972de44ec9e2`. It proves the exact merged binary rendered Delsin, the lit cannery, objective, and controller prompt in foreground Gamescope. Its visible **7 FPS** is also an honest reminder that correctness is not playability.
+The 1,318,934-byte screenshot has SHA-256 `2f351c4cf5ece98713f5d20dc8958dc8613d866e37d9b5a596a67f210234274f`. It proves the exact merged binary and normal profile file reached correctly lit cannery gameplay with Delsin, objective, controller prompt, and a visible 10 FPS overlay.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** an opt-in **command envelope** measured GPU time from the start of the exact submitted command buffer through the readback copy. Feature and merged tails produced 677 and 672 valid samples, with zero query failures or slot exhaustions.
-- **What it means:** about 98.9% of the measured GPU envelope occurred before the readback copy. Earlier recorded GPU commands—not the copy itself—dominate this measured GPU interval.
-- **Why:** a command buffer is a batch. The readback copy sits near its end, after substantial GPU work that was already recorded into the same batch.
-- **What the next test proves — Unknown:** the 460.958 ms difference between the exact merged GPU envelope and host wait still needs separation into driver/timeline handling and host schedule/sleep/wake time.
+- **What happened — Proven:** the runtime now submits a Vulkan command buffer after every 256 successfully emitted guest draw/dispatch operations, without waiting. The usual precise-readback finish, copy, writeback, and dirty tracking remain intact.
+- **What it means:** readback no longer inherits one very large batch of earlier GPU work. With diagnostics disabled, two matched pairs repeated a roughly 16.8% settled median-FPS improvement.
+- **Why:** an **early submit** hands accumulated GPU work to the driver sooner but does not block the CPU. The later readback waits on smaller submitted chunks instead of first carrying the whole backlog in its current command buffer.
+- **What the next test proves — Unknown:** moving-camera, traversal, combat, and longer-session coverage must show whether the improvement survives beyond this stationary cannery scene.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source/runtime is merged [`5768b748c4d1b3c160fe2a700a5578da8291a515`](https://github.com/deucebucket/shadPS4/commit/5768b748c4d1b3c160fe2a700a5578da8291a515). The exact merged binary is 374,533,320 bytes, SHA-256 `1942205f7d3e91a9b4296991580ebf29e20598c4b96f198b07d579446f5921c0`.
-- **What it means:** command-envelope collection is available for controlled development runs but remains opt-in. When disabled, no envelope query pool or timestamp commands exist.
-- **Why:** the fixed 64×3 slot design associates each marked sample with its exact timeline tick and will not reuse a marked slot before its result is consumed. Enabling it adds no submit or wait.
-- **What the next test proves — Unknown:** a separate behavior-neutral diagnostic must explain the CPU-versus-GPU gap without changing the accepted normal path.
+- **What happened — Proven:** accepted source/runtime is merged [`71cac5517b16a47225d6334ac12df1ea25aff36a`](https://github.com/deucebucket/shadPS4/commit/71cac5517b16a47225d6334ac12df1ea25aff36a). The exact merged binary is 374,553,592 bytes, SHA-256 `b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92`.
+- **What it means:** the stable profile selects `budget256` from `readback-work-budget.txt` while phase timing remains default `0`. Work tracking is now independent from timestamp diagnostics.
+- **Why:** PR #80's diagnostic-enabled A/B was valid, but its initial profile-selection claim was not: work tracking had only been initialized inside phase timing. PR #82 corrected that integration dependency and proved the normal phase-off profile.
+- **What the next test proves — Unknown:** broader gameplay coverage must confirm that `budget256` remains correct and beneficial outside this repeated scene.
 
-Issue #77 completion snapshot: [PR #78](https://github.com/deucebucket/shadPS4/pull/78) is merged, issue #77 is closed completed, and the topic is pruned locally and remotely. Exact merged run `20260821-232539-fork` used the accepted delayed command feed, registered controller/motion/audio, dumped cache, and exited `0` through supported IPC `STOP`. The phase diagnostic resolves to default `0`, its selector file is absent, GPU state is `auto`, no emulator remains, and source worktrees are clean/synchronized. Upstream remained fetch-only and untouched.
+Issue #81 completion snapshot: issues #79/#81 are closed completed; PRs #80/#82 are merged; both topics are pruned. Exact merged run `20260822-004117-fork` resolved normal-profile budget `256` with phase timing `0`, recorded 3,126 early submits and exactly 800,256 operations, registered controller/audio, dumped cache, exited `0`, and restored GPU `high` to `auto`. Stable source worktrees are clean/synchronized. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -74,13 +74,16 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed readback-phase timing issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [merged PR #74](https://github.com/deucebucket/shadPS4/pull/74) — separates prior backlog from current-command-buffer waiting; diagnostic only
 - [Completed readback GPU-timestamp issue #75](https://github.com/deucebucket/shadPS4/issues/75) / [merged PR #76](https://github.com/deucebucket/shadPS4/pull/76) — barrier-through-copy GPU span is only about 0.9–1.1% of current-buffer host wait; diagnostic only
 - [Completed command-envelope issue #77](https://github.com/deucebucket/shadPS4/issues/77) / [merged PR #78](https://github.com/deucebucket/shadPS4/pull/78) — earlier recorded commands occupy about 98.9% of the measured GPU envelope; diagnostic only
+- [Completed bounded early-submit issue #79](https://github.com/deucebucket/shadPS4/issues/79) / [merged PR #80](https://github.com/deucebucket/shadPS4/pull/80) — diagnostic-on A/B remains valid; initial normal-profile selection claim corrected by #81/#82
+- [Completed independent-budget issue #81](https://github.com/deucebucket/shadPS4/issues/81) / [merged corrective PR #82](https://github.com/deucebucket/shadPS4/pull/82) — phase-off C-A-A-C repeated about +16.8% settled median FPS; `budget256` now selected safely
+- [Closed early-submit calibration #83](https://github.com/deucebucket/shadPS4/issues/83) — 128 and 512 operations were both slightly worse than 256; no source change or PR
 
 ## Snapshot
 
 | Area | State | Evidence |
 |---|---|---|
 | Rendering | Normal Steam shortcut reaches the correctly lit cannery with Delsin and the objective visible | [Clean main-shortcut proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-main-shortcut-clean.png) |
-| Performance | **Modest stationary-scene win; still not playable** | Two-pair average: median FPS +8.781%, median frame time −8.063% |
+| Performance | **Stationary-scene improvement; still not playable** | Corrected phase-off two-pair average: median FPS +16.841565%, median frame time −14.414302%; around 10 FPS |
 | GPU session policy | Merged: verified `high` during the dedicated run, exact initial value restored afterward | [Issue #35 final proof](https://github.com/deucebucket/shadPS4/issues/35#issuecomment-5373347883) |
 | CPU governor | Keep `powersave`; `performance` changed median FPS by only +0.10% | [Issue #37 result](https://github.com/deucebucket/shadPS4/issues/37#issuecomment-5373429526) |
 | Foreground launch | Steam Deck and Gamescope runtime detection merged | [PR #18](https://github.com/deucebucket/shadPS4/pull/18) |
@@ -114,6 +117,9 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Readback phase timing | Merged diagnostic: prior backlog 38.284%, current command buffer 59.703% in exact merged tail; no FPS claim | [Issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [PR #74](https://github.com/deucebucket/shadPS4/pull/74) |
 | Readback GPU timestamps | Merged diagnostic: exact merged barrier-through-copy GPU span 34.587 ms versus 3,649.430 ms current-buffer wait (0.948%); no FPS claim | [Issue #75](https://github.com/deucebucket/shadPS4/issues/75) / [PR #76](https://github.com/deucebucket/shadPS4/pull/76) |
 | Readback command envelope | Merged diagnostic: 3,248.368 ms before readback, 34.593 ms copy, 3,285.313 ms full envelope / 87.696% of host wait; no FPS claim | [Issue #77](https://github.com/deucebucket/shadPS4/issues/77) / [PR #78](https://github.com/deucebucket/shadPS4/pull/78) |
+| Bounded early submits | PR #80 diagnostic-on A/B valid; profile-selection conclusion superseded because tracking depended on phase timing | [Issue #79 correction](https://github.com/deucebucket/shadPS4/issues/79#issuecomment-5378260563) / [PR #80](https://github.com/deucebucket/shadPS4/pull/80) |
+| Independent `budget256` | Corrected phase-off two-pair average: median FPS +16.841565%, frame time −14.414302%; exact merged proof around 10 FPS | [Issue #81](https://github.com/deucebucket/shadPS4/issues/81) / [PR #82](https://github.com/deucebucket/shadPS4/pull/82) |
+| Work-budget calibration | Keep 256: 128 changed median FPS −0.068390% and 512 changed it −0.079872%; no adjacent-budget win | [Issue #83 result](https://github.com/deucebucket/shadPS4/issues/83#issuecomment-5378297262) |
 
 ## Next gates
 
@@ -133,12 +139,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 14. Keep phase timing off for normal play. Add behavior-neutral counters that decompose work already recorded into the current command buffer; do not label its 59.703% share as pure readback-copy cost.
 15. Keep GPU timestamps off for normal play. The measured barrier-and-copy span is only about 0.9–1.1% of current-buffer wait; next separate earlier recorded GPU commands from host wait/wake overhead rather than optimizing the copy in isolation.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding a new submit or wait; separate driver/timeline handling from host scheduling and wake latency.
+17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering/input/audio/exit and repeated pacing gains before describing it as whole-game or playable.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** merged command-envelope timing measured 3,248.368 ms before readback and 34.593 ms in the barrier/copy, covering 87.696% of the exact merged host wait.
-- **What it means:** earlier recorded GPU commands dominate the measured envelope, but the diagnostic does not speed up the emulator. The exact merged HUD shows 7 FPS, which is not playable.
-- **Why:** the GPU envelope ends before the CPU wait returns. The remaining 460.958 ms can include driver/timeline work and host scheduling or wake latency, but this run cannot divide those causes.
-- **What the next test proves — Unknown:** behavior-neutral host/timeline timing can explain the gap while preserving the accepted command schedule.
+- **What happened — Proven:** after PR #82 removed the hidden phase-timing dependency, two phase-off pairs improved median FPS by 16.676680% and 17.006888%, and the exact merged profile run held about 10 FPS with correct operation accounting.
+- **What it means:** `budget256` is now an actual normal-profile optimization, not merely a diagnostic-on result. It is still far from 30 FPS and is not whole-game proof.
+- **Why:** 256-operation early submits reduce the GPU backlog carried into precise readback without adding an immediate wait; candidate operation totals exactly equal submit count × 256.
+- **What the next test proves — Unknown:** broader scenes and longer runs will show whether the gain survives different workloads and whether any correctness or pacing regressions appear.
