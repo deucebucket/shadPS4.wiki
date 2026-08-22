@@ -1,0 +1,61 @@
+Selective host-visible cached-buffer runtime prototype
+Date: 2026-08-21
+Issue: https://github.com/deucebucket/shadPS4/issues/65
+
+RR — Really Readable rundown
+
+What did we try?
+- The exact same diagnostic shadPS4 binary ran a C-A-A-C-style foreground comparison in the
+  stationary cannery tutorial scene.
+- Candidate runs converted the one BufferCache allocation containing guest address 0x2edaf8000
+  from device-local memory to mapped host-visible memory. Control runs left all cached buffers on
+  the accepted device-local path.
+- The selector was external and default-off. No title or address was built into the emulator.
+
+What happened?
+- The candidate was visually correct, audible, controller-connected, and exited with status 0.
+- It directly served only 114.5 calls and 596,928 bytes per final-eight-interval average. Those
+  bytes are 0.514% of the candidate's 116,197,824 reported downloaded-byte average.
+- The two-run final-400 median FPS average changed from 9.977615 control to 9.993290 candidate
+  (+0.157%). Median frame time changed from 100.224500 to 100.067525 ms (-0.157%). That is noise,
+  not a demonstrated gameplay improvement.
+- Readback finish time got worse: 2,684.837 ms control versus 2,761.825 ms candidate (+2.868%).
+  Final-eight wall time also increased from 12,323.735 to 12,592.345 ms (+2.180%).
+
+Why does that matter?
+- The synthetic Vulkan benchmark was real, but this game buffer is too small a share of the live
+  readback workload to transfer that win into gameplay.
+- Converting more buffers blindly is not justified. RADV reports this host memory as cached and
+  coherent but not device-local, so broad conversion could slow ordinary GPU access.
+
+What happens next?
+- Reject this one-buffer runtime selector as a performance change and leave it off.
+- Preserve the branch and draft PR as negative engineering evidence, then prune the topic branch.
+- Add behavior-neutral per-buffer contribution counters before selecting any multi-buffer set.
+
+Exact binary
+- path: /home/deck/Projects/shadPS4-sync-clean/build-deck/shadps4
+- bytes: 374328360
+- sha256: 4d49c8132636ccfe580eb751f5063619581c2b9bf9e7b63f2380560c2c37b074
+
+Runs and exact final-400/tail-eight results
+- A1 candidate 20260821-190637-fork: 673 samples; FPS 9.976080; frame time 100.240000 ms;
+  finish 2671.866 ms; wall 12611.982 ms; downloaded 123303808; direct calls 114;
+  direct bytes 663936; exit 0.
+- C1 control 20260821-190815-fork: 614 samples; FPS 9.967700; frame time 100.324000 ms;
+  finish 2585.565 ms; wall 12306.275 ms; downloaded 122475392; direct calls 0;
+  direct bytes 0; exit 0.
+- A2 candidate 20260821-191302-fork: 480 samples; FPS 10.010500; frame time 99.895050 ms;
+  finish 2851.784 ms; wall 12572.708 ms; downloaded 109091840; direct calls 115;
+  direct bytes 529920; exit 0.
+- C2 control 20260821-191436-fork: 611 samples; FPS 9.987530; frame time 100.125000 ms;
+  finish 2784.109 ms; wall 12341.195 ms; downloaded 123679232; direct calls 0;
+  direct bytes 0; exit 0.
+
+Evidence limits
+- A1 and C2 have complete foreground screenshots. C1's HUD capture was truncated during teardown;
+  A2's hotkey did not create a screenshot. Both still have complete console, MangoHud, system, and
+  exit-status evidence.
+- Startup and scene timing differ between runs, so whole-run means are not used for the decision.
+- The +0.157% final-400 median difference is below a practical acceptance threshold and conflicts
+  with the worse readback finish/wall totals. No speedup is claimed.

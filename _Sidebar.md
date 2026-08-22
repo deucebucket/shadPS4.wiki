@@ -35,6 +35,8 @@
 - [Merged external host-memory probe PR #62](https://github.com/deucebucket/shadPS4/pull/62)
 - [Completed balanced external-host benchmark #63](https://github.com/deucebucket/shadPS4/issues/63)
 - [Merged external-host benchmark PR #64](https://github.com/deucebucket/shadPS4/pull/64)
+- [Rejected selective host-visible runtime #65](https://github.com/deucebucket/shadPS4/issues/65)
+- [Closed unmerged host-visible draft #66](https://github.com/deucebucket/shadPS4/pull/66)
 
 ## Fork
 

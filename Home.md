@@ -8,27 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**The balanced standalone benchmark consistently favored direct imported host memory over the shadow-copy path at 64, 256, and 512 KiB.** Across five validation replicates, cross-run median submit-to-fence reductions were 9.697%, 14.396%, and 17.906%; five normal replicates measured 10.600%, 16.191%, and 20.570%. [Issue #63](https://github.com/deucebucket/shadPS4/issues/63) is closed completed and [PR #64](https://github.com/deucebucket/shadPS4/pull/64) is merged at `0ab0da55`. This remains a standalone synthetic result—no BufferCache hook, game runtime, or FPS claim. The game is still not playable.
+**The first selective host-visible BufferCache runtime prototype rendered correctly but did not make Second Son faster.** In matched C-A-A-C foreground runs, the candidate changed final-400 median FPS by only +0.157% and frame time by −0.157%—noise—while readback finish time worsened 2.868% and interval wall time worsened 2.180%. [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) is closed not planned; draft [PR #66](https://github.com/deucebucket/shadPS4/pull/66) is closed unmerged. The selector is restored to `off`. The game is still not playable.
 
-[Exact merged validation output](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/shadps4-0ab0da55-external-host-benchmark-validation.txt), the [compact ten-replicate summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/shadps4-0ab0da55-external-host-benchmark-summary.txt), and the [44,192-byte benchmark binary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/shadps4-0ab0da55-external-host-benchmark) are published as game-data-free evidence.
+![Candidate A1 host-visible runtime foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-a1-hud.png)
+
+The 1,517,879-byte A1 HUD screenshot has SHA-256 `c9ba320d3589d32846b61d6c791963359476f57e098282ad764a68c31247b5f9`. It proves correct lighting, Delsin, the scene, input path, and foreground execution with the candidate active. It does not prove a speedup.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** ten balanced replicates compared shadow copying against direct imported host memory at three sizes. Direct import reduced cross-run median submit-to-fence time in every size/mode group, while median GPU-fill time was never higher across 30 comparisons.
-- **What it means:** the standalone selective benchmark clears its gate. It justifies building a separate opt-in runtime prototype, not enabling the mechanism in the emulator.
-- **Why:** **ABBA/BAAB ordering** alternates which mode runs first and next to each other, reducing warmup and timing-order bias. Every one of the 200 samples per mode and size verified the full data range before its timing was accepted.
-- **What the next test proves — Unknown:** a disabled-by-default runtime prototype must preserve foreground rendering and beat the current path in matched gameplay A/B before any acceptance.
+- **What happened — Proven:** a 5,104 KiB allocation containing guest address `0x2edaf8000` was selected only when the cap was raised from 512 KiB to 8 MiB. It directly served just 0.514% of the candidate's reported readback bytes.
+- **What it means:** the path was active and correct, but this one buffer contributes too little to the live workload. Its +0.157% FPS change is noise and conflicts with worse finish/wall timing.
+- **Why:** the standalone probe measured an isolated copy pattern. The runtime prototype uses mapped VMA host-visible memory—not a literal external-host import—and the selected buffer accounted for only about half a percent of reported candidate download bytes.
+- **What the next test proves — Unknown:** behavior-neutral per-buffer contribution counters must identify a meaningful set before any multi-buffer prototype is attempted.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source is now merged [`0ab0da5557ab05c08aa1698e1570fbc9ef63df74`](https://github.com/deucebucket/shadPS4/commit/0ab0da5557ab05c08aa1698e1570fbc9ef63df74). The standalone benchmark merged without a BufferCache or title-runtime hook.
-- **What it means:** the synthetic method and result are reproducible, while normal emulator behavior and the known-good runtime binary remain unchanged.
-- **Why:** keeping benchmark code separate prevents a promising microbenchmark from silently becoming an unproven game optimization.
-- **What the next test proves — Unknown:** the next branch may implement a tightly bounded, disabled-by-default runtime prototype; foreground correctness and a matched FPS/frame-time A/B remain mandatory.
+- **What happened — Proven:** accepted source is restored to merged benchmark commit [`0ab0da5557ab05c08aa1698e1570fbc9ef63df74`](https://github.com/deucebucket/shadPS4/commit/0ab0da5557ab05c08aa1698e1570fbc9ef63df74). Candidate source `ae612a1309fe6855e98393d42da7310769b77892` remains only in the closed draft PR.
+- **What it means:** the rejected runtime selector is absent from the accepted source and disabled in the live profile. Normal BufferCache behavior is restored.
+- **Why:** promotion requires a measurable repeated foreground benefit. Correct rendering alone cannot justify code that leaves performance flat and makes readback timing worse.
+- **What the next test proves — Unknown:** counters must first rank buffers by actual direct-eligible byte/call contribution; only then can a bounded selection be tested.
 
-Issue #63 completion snapshot: source commit `837de39f13bdfb10d9c46087bc16c82ffceca6df` merged at `0ab0da5557ab05c08aa1698e1570fbc9ef63df74`; the topic was pruned. The exact merged benchmark binary is 44,192 bytes, SHA-256 `58d304f8c1213c379c3fa0957f26f2b8fd5c9a96b5b971737951931ca473067d`. Stable `deck-runtime` deliberately retained the known-good 374,310,072-byte `b962c584` emulator binary, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`. No BufferCache/runtime hook exists, the write-discard profile remained `off`, and no emulator was involved in the benchmark. Upstream remained fetch-only and untouched.
+Issue #65 completion snapshot: `sync-clean` was detached at accepted `0ab0da55` with a rebuilt 374,297,896-byte binary, SHA-256 `8c46d3a0d5c65424b319b5b391f2c39022090d3814f893d7721942e71b918525`; stable `deck-runtime` was clean at `0ab0da55` and deliberately retained its known-good 374,310,072-byte `b962c584` binary, SHA-256 `4ae7177664854ac18eb4809fbe305a1f5eaa0b21f07192eeaedccb29157b70fa`. The topic was pruned. `host-visible-buffer-address.txt=off`, `host-visible-buffer-max-kb.txt=512`, the GPU property was restored to `auto`, and no emulator was running. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -65,6 +67,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed upstream-sync issue #59](https://github.com/deucebucket/shadPS4/issues/59) / [merged PR #60](https://github.com/deucebucket/shadPS4/pull/60) — controller combo bounds fix included; fork is zero commits behind
 - [Completed external-host-memory probe #61](https://github.com/deucebucket/shadPS4/issues/61) / [merged PR #62](https://github.com/deucebucket/shadPS4/pull/62) — coherence passed in isolation; runtime integration remains gated
 - [Completed balanced external-host benchmark #63](https://github.com/deucebucket/shadPS4/issues/63) / [merged PR #64](https://github.com/deucebucket/shadPS4/pull/64) — synthetic gate passed; only an opt-in runtime prototype is cleared
+- [Rejected selective host-visible runtime issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [closed unmerged draft PR #66](https://github.com/deucebucket/shadPS4/pull/66) — correct foreground path, but 0.157% pacing noise and worse readback timing
 
 ## Snapshot
 
@@ -98,6 +101,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Upstream controller sync | Merged: `keys[3]` → `keys[2]` for a three-element combo array; 68 fork-only / 0 behind | [Issue #59](https://github.com/deucebucket/shadPS4/issues/59) / [PR #60](https://github.com/deucebucket/shadPS4/pull/60) |
 | External host-memory import | Synthetic pass: 700/700 checks each direction; compatible type 5 is cached system memory, not device-local | [Issue #61](https://github.com/deucebucket/shadPS4/issues/61) / [PR #62](https://github.com/deucebucket/shadPS4/pull/62) |
 | Balanced external-host benchmark | Direct path reduced cross-run median submit-to-fence time at all three sizes; no median GPU-fill regression | [Issue #63](https://github.com/deucebucket/shadPS4/issues/63) / [PR #64](https://github.com/deucebucket/shadPS4/pull/64) |
+| Selective host-visible runtime | Rejected: one buffer covered 0.514% of candidate bytes; FPS +0.157% noise, finish +2.868% worse | [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [PR #66](https://github.com/deucebucket/shadPS4/pull/66) |
 
 ## Next gates
 
@@ -112,13 +116,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 9. Keep the scoped-barrier selector at `0`. Before revisiting, instrument why finish/wait cost remains after scope reduction and require both candidate runs to beat the matched controls.
 10. Keep the write-discard probe `off` during normal play. Do not implement a broad bypass: more than 93% of dirty requests still needed old GPU data. A future candidate must first prove a narrowly identifiable class of complete overwrites.
 11. Keep upstream fetch-only and integrate reviewed changes through the owned fork. The current source graph is zero commits behind; do not mistake source synchronization or a smoke-run median for a performance improvement.
-12. The standalone selective benchmark passed. The next permitted step is a separate, disabled-by-default runtime prototype for a narrow buffer class—not a full BufferCache migration. Require foreground correctness, GPU timing, readback cost, and matched FPS/frame-time evidence before promotion.
+12. Keep `host-visible-buffer-address.txt=off` and the 512 KiB cap. Before any multi-buffer host-visible prototype, add behavior-neutral per-buffer counters that rank contribution by calls and bytes; do not select buffers blindly from address or size alone.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** launcher configuration remains correct, unsafe broad readback shortcuts remain rejected, and the balanced external-host microbenchmark consistently favored direct import without a median GPU-fill regression.
-- **What it means:** the synthetic gate is cleared, but normal runtime remains untouched. Keep existing selectors and the known-good game binary unchanged until an opt-in prototype passes foreground testing.
-- **Why:** microbenchmarks isolate one mechanism and can reveal promise, but they do not include the emulator's allocation patterns, synchronization, rendering, or game workload.
-- **What the next test proves — Unknown:** the runtime prototype must show that the synthetic advantage survives real foreground gameplay without visual, stability, or pacing regression.
+- **What happened — Proven:** the synthetic benchmark was promising, but the first live one-buffer prototype covered only 0.514% of candidate readback bytes and produced no measurable foreground speedup.
+- **What it means:** the runtime candidate is rejected, selectors are restored, and the accepted game build remains unchanged. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** a fast isolated mechanism cannot matter if it touches too little of the real workload. The live path also differs from the literal import probe by using mapped VMA host memory.
+- **What the next test proves — Unknown:** per-buffer contribution counters must show which allocations dominate eligible traffic before another selection is implemented.
