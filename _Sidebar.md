@@ -45,6 +45,8 @@
 - [Closed unmerged range-barrier draft #72](https://github.com/deucebucket/shadPS4/pull/72)
 - [Completed readback phase timing #73](https://github.com/deucebucket/shadPS4/issues/73)
 - [Merged phase-timing PR #74](https://github.com/deucebucket/shadPS4/pull/74)
+- [Completed readback GPU timestamps #75](https://github.com/deucebucket/shadPS4/issues/75)
+- [Merged GPU-timestamp PR #76](https://github.com/deucebucket/shadPS4/pull/76)
 
 ## Fork
 

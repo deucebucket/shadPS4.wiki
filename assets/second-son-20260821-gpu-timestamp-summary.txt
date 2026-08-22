@@ -1,0 +1,71 @@
+Issue 75 / PR 76 precise-readback GPU timestamp evidence
+Date: 2026-08-21 America/Chicago
+
+Source and binary
+- branch: diag/readback-gpu-timestamps
+- source commit: cb16d2544ca5f4a8f784dc213305ff7c3251def4
+- embedded description: v.0.18.0-99-gcb16d254
+- binary: /home/deck/Projects/shadPS4-sync-clean/build-deck/shadps4
+- binary size: 374430544 bytes
+- binary SHA-256: 05feccfeae0cb515f37b0be4de535dceb54d60b23377e0a62d2d018d9f18dc78
+
+Validation before runtime
+- clean exact fork build: passed
+- readback summarizer tests: 2 passed
+- Python bytecode validation: passed
+- git diff --check: passed
+- repository clang-format check over modified C++: passed
+- attribution scan over changed files: clean
+
+Primary foreground run
+- path: /home/deck/Games/shadPS4-second-son/runs/20260821-224357-fork
+- exact source/binary identity logged
+- RADV timestamp support: 64 valid bits; 10.000 ns period
+- final eight intervals: 1024 requests; 664 timestamp samples; 0 failures
+- prior wait: 1098.862 ms (22.243% of finish)
+- current-command-buffer wait: 3744.076 ms (75.786% of finish)
+- pre-barrier-through-copy GPU span: 33.495 ms (0.895% of current wait)
+- controller: gamepad registered in slot 0
+- audio: 48000 Hz, two-channel main output with 8ch-to-stereo downmix; mono pad speaker opened
+- supported shutdown: IPC STOP, cache dumped, exit 0
+- performance: 439 samples; 8.59 median FPS; 116.42 ms median frame time
+- console.log: 120604 bytes; SHA-256 1a8e138439b0008b1f1c261a68adac7a190a8e5435479eb6cec132768f2b857b
+- performance-summary.txt: 1061 bytes; SHA-256 3c5bca34392d304bd02ffb8ba27d43e8e59f0913a2806080506189c997165fdf
+- system.txt: 5575 bytes; SHA-256 9fc274379d7548bf66c2972b4b844f8d80656aa7d41e05960843ee7de329d054
+
+Foreground screenshot replicate
+- path: /home/deck/Games/shadPS4-second-son/runs/20260821-224527-fork
+- final eight intervals: 1024 requests; 643 timestamp samples; 0 failures
+- current-command-buffer wait: 2110.376 ms
+- pre-barrier-through-copy GPU span: 22.357 ms (1.059% of current wait)
+- supported shutdown: IPC STOP, cache dumped, exit 0
+- performance: 1350 samples; 7.51 median FPS; 133.08 ms median frame time
+- game-only screenshot: 1920x1080; 3196567 bytes; SHA-256 02c692d5cd47aa91123c0c3de3078e195e7b9bf161a66cc5e3c6c25939d7cc8d
+- HUD screenshot: 1280x800; 1468597 bytes; SHA-256 326f229d5807661092830763719e7fd0b9ce3d8ff02ab93fcf59a73d1e7d9661
+- console.log: 223973 bytes; SHA-256 f9ee1241454f49884bb9e1ccb2f17ba3a8515fd5448dbbdf673cc87b4a93d55c
+- performance-summary.txt: 1064 bytes; SHA-256 faa686aa0365a56c858176c9f1d30df6f4454b0b298f2444d6b3d530b4fd9234
+- system.txt: 5575 bytes; SHA-256 bd068e609f349c3015130d5785d542f65acddfe8df33777face96ee2006a44a6
+
+Exact merged foreground proof
+- merge commit: 6cb7425eb782fe5dec1f826e7c76e62be7600cc0
+- embedded branch/description: deck-second-son; v.0.18.0-101-g6cb7425e
+- merged binary: 374484208 bytes; SHA-256 36460ffa2fea8cfe9d74e5eb3979f201ed94bdc94bf0915efa2d57fe4de7d477
+- run: /home/deck/Games/shadPS4-second-son/runs/20260821-225324-fork
+- final eight intervals: 1024 requests; 673 timestamp samples; 0 failures
+- current-command-buffer wait: 3649.430 ms
+- pre-barrier-through-copy GPU span: 34.587 ms (0.948% of current wait)
+- game-only screenshot: 3194409 bytes; SHA-256 c029fafb5f63dd35e8b0aeaf939a3be579d867aef1c105af067d5233ddaad67a
+- HUD screenshot: 1467718 bytes; SHA-256 9288eb9de959f8c275054609c9551b9d8011688beff76da931412ec059ec639b
+- console.log: 157422 bytes; SHA-256 5392ab770de25d047f27f4ce49486a125a892e9e3db0f630eacbc4f4011db793
+- performance-summary.txt: 1062 bytes; SHA-256 6d1cd238a17451e517aa115f318fcf0b5f01b5e4c22b9dd8c05db869d0aca06d
+- system.txt: 5553 bytes; SHA-256 375379fe3b7017d7a08da0274e18d80bce7d310bada3fc502e8119604463c067
+- controller slot 0, 48 kHz stereo main audio, cache dump, and exit 0 all verified
+
+Decision
+- Accept the opt-in diagnostic infrastructure.
+- Do not claim an FPS gain or playability. The HUD screenshot shows 7 FPS.
+- In these two runs, only about 0.9-1.1% of the current-command-buffer CPU wait lies inside the GPU
+  timestamp span from the readback pre-barrier through the copy command. The remaining wait is not
+  attributed by this gate; it may include earlier GPU commands in the current buffer, host wait/wake
+  overhead, or other work outside the measured span.
+- Selector-off still constructs no timestamp query pool and records no timestamp commands.
