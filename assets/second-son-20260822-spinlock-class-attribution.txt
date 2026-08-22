@@ -1,0 +1,99 @@
+Issue 85 / draft PR 86 — SpinLock class attribution
+Date: 2026-08-22 America/Chicago
+
+RR — Really Readable rundown
+
+What was the question?
+Issue 84 found that Common::SpinLock::lock consumed 27.19% of sampled user cycles, mostly across
+the five job workers, but its caller stacks did not name the owning lock. This diagnostic tags the
+small set of concrete SpinLock users instead of replacing every lock on a guess.
+
+What changed?
+An off-by-default selector enables fixed class counters for generic, page-manager, region-manager,
+slab-allocator, and sleep-queue locks. Each interval records acquisitions, contention, local pause
+iterations, the maximum pause count, try-lock attempts, and try-lock failures. There is no lock
+behavior change, dynamic storage, or per-acquisition log line.
+
+What did it find?
+The sleep queue owns the measured spin storm. Across 98 enabled intervals it acquired 304531 times;
+70455 acquisitions contended; and those waits executed 3074155468 pause iterations. The slab
+allocator acquired 100030 times without one measured contention or spin. All other tagged
+SpinLock buckets were zero. Page and region tracking use the platform adaptive-mutex path in this
+build rather than Common::SpinLock.
+
+What happens next?
+Merge the off-by-default attribution diagnostic. A separate issue may test a sleep-queue-only
+bounded wait strategy. Do not replace Common::SpinLock globally and do not claim this diagnostic
+improves FPS.
+
+Exact feature build
+commit=808a91f69b9c90e4783da7cd31f680dd512a1f55
+description=v.0.18.0-111-g808a91f6
+branch=diag/spinlock-class-stats
+binary_bytes=374542888
+binary_sha256=052744cdf64bd5e1e04a26e93360d1ed417e0bbc8dc0dfab6dfefc19f47bf8c4
+
+Excluded smoke
+Run 20260822-011232-fork used a pre-commit binary that identified itself as dirty. It was stopped,
+excluded from every result, and the exact committed branch was rebuilt before the accepted runs.
+
+Accepted foreground runs
+
+Off control
+- Run: 20260822-011524-fork; selector source default 0.
+- Full samples: 1265.
+- Final-600 FPS mean/median: 10.342300 / 10.007750.
+- Final-600 frame time mean/median ms: 97.354484 / 99.923000.
+- Final-600 CPU/GPU median: 42.175400% / 39.000000%.
+- Zero SpinLock class records.
+- Tail8 Finish/current wait/wall: 633.506 / 580.015 / 8561.553 ms; Finish share 7.399%.
+- 2381 early submits; exact work-per-submit 256; phase timing and GPU envelope off.
+- Screenshot spinlock-stats-off-window.png: 1317827 bytes, SHA-256
+  87a2803cabf3fa8b83c60ab01026139ed01d2984e7b0c631bf7b96e5f578852c.
+
+Enabled diagnostic
+- Run: 20260822-011758-fork; selector source environment 1.
+- Full samples: 1313.
+- Final-600 FPS mean/median: 10.272506 / 10.005800.
+- Final-600 frame time mean/median ms: 98.048242 / 99.942250.
+- Final-600 CPU/GPU median: 41.986500% / 37.000000%.
+- 98 SpinLock class records.
+- Tail8 Finish/current wait/wall: 657.880 / 598.157 / 9095.436 ms; Finish share 7.233%.
+- 2469 early submits; exact work-per-submit 256; phase timing and GPU envelope off.
+- Screenshot spinlock-stats-on-window.png: 1324609 bytes, SHA-256
+  af69f17e5f2002e298b60e17bdf5577a22c522242a4b7d2c4431c7bc61afbd20.
+
+Correctness common to both accepted runs
+- Correctly lit cannery tutorial scene with Delsin, complete geometry/text, and shadows.
+- Steam Deck controller registered in slot 0.
+- Main output opened at 48000 Hz stereo.
+- Cache dumped, GPU high state restored to auto, and wrapper exit status 0.
+
+Enabled aggregate by class
+Fields: acquisitions / contended / spin iterations / maximum spins / try attempts / try failures.
+
+- generic: 0 / 0 / 0 / 0 / 0 / 0
+- page manager: 0 / 0 / 0 / 0 / 0 / 0
+- region manager: 0 / 0 / 0 / 0 / 0 / 0
+- slab allocator: 100030 / 0 / 0 / 0 / 0 / 0
+- sleep queue: 304531 / 70455 / 3074155468 / 950536 / 0 / 0
+
+Derived sleep-queue values
+- Contended acquisitions: 23.135576%.
+- Pause iterations per acquisition: 10094.720958.
+- Pause iterations per contended acquisition: 43632.892882.
+
+Diagnostic overhead, enabled relative to disabled
+- Mean FPS: -0.674840%.
+- Median FPS: -0.019485%.
+- Mean frame time: +0.712610%.
+- Median frame time: +0.019265%.
+- Median CPU load: -0.447891%.
+
+The settled medians are effectively unchanged. The diagnostic is intended for attribution, not
+performance, and remains off by default.
+
+Decision
+ACCEPT the bounded diagnostic. It converts the hot-symbol inference into direct evidence that the
+sleep-queue SpinLock owns the settled contention. The next change must target that class alone and
+must earn its own foreground A/B before selection.

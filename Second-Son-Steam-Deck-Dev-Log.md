@@ -6,7 +6,7 @@ Last updated: **2026-08-22**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Corrective PR #82 now makes the bounded `budget256` early-submit profile independent from phase-timing diagnostics.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Corrective PR #82 makes the bounded `budget256` early-submit profile independent from phase-timing diagnostics, while merged PR #86 adds off-by-default lock-class attribution.
 
 The game is still **not playable**. Issues #79/#81 are closed completed and PRs #80/#82 are merged. Corrected phase-off C-A-A-C evidence improved two-run average settled median FPS from 8.569275 to 10.012475 (+16.841565%). This is a stationary-cannery improvement around 10 FPS—not 30 FPS or whole-game proof.
 
@@ -17,7 +17,7 @@ Testing policy: game runs stay in foreground Gamescope, with timestamped screens
 - **What happened — Proven:** after every 256 successfully emitted guest draw/dispatch operations, the candidate submits accumulated Vulkan work without waiting. PR #82 moved that work tracking outside phase timing, then two phase-off pairs repeated the win.
 - **What it means:** the stable profile can now use `budget256` while phase timing and envelope diagnostics stay off. Exact candidate accounting equals early-submit count × 256 operations.
 - **Why:** an **early submit** sends a smaller GPU batch sooner, so a later precise readback inherits less unsubmitted backlog while retaining its normal synchronization and writeback path.
-- **What the next test proves — Unknown:** per-lock-class attribution must identify the specific hot spin lock before any bounded-wait experiment; moving-camera, traversal, combat, and longer-session tests must still establish whether the selected profile generalizes.
+- **What the next test proves — Unknown:** a sleep-queue-only bounded-wait A/B must reduce its measured contention without regressing foreground pacing; moving-camera, traversal, combat, and longer-session tests must still establish whether the selected profile generalizes.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2957,6 +2957,76 @@ Decision: **complete the diagnostic without changing runtime behavior. Attribute
 
 Completion snapshot: both source worktrees were clean at accepted merge `71cac551`; no emulator was running.
 
+## Spin-lock attribution isolates the sleep queue — issue #85 / PR #86 — 2026-08-22
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** an off-by-default diagnostic counted lock activity by class. In the enabled run, the sleep queue recorded 304,531 acquisitions, 70,455 contended acquisitions, and 3,074,155,468 pause iterations. The slab allocator recorded 100,030 acquisitions with zero contention; every other tagged `SpinLock` class was zero.
+- **What it means:** the previous shared-symbol hotspot can now be narrowed to the sleep queue in this workload. A global `SpinLock` replacement is no longer a reasonable next experiment.
+- **Why:** **class attribution** tags each known lock owner before aggregating counts. It separates a common lock function into subsystems without changing lock behavior or logging every acquisition.
+- **What the next test proves — Unknown:** a sleep-queue-only bounded-wait candidate must reduce spinning and match or improve foreground FPS/frame time. These counters do not prove which wait policy will work.
+
+[Issue #85](https://github.com/deucebucket/shadPS4/issues/85) is closed completed with an [exact foreground acceptance record](https://github.com/deucebucket/shadPS4/issues/85#issuecomment-5378432678). [PR #86](https://github.com/deucebucket/shadPS4/pull/86) merged at [`a10baafbc01516734150e38d4e71aa07bc07cdd0`](https://github.com/deucebucket/shadPS4/commit/a10baafbc01516734150e38d4e71aa07bc07cdd0), followed by the [exact merged-rebuild record](https://github.com/deucebucket/shadPS4/issues/85#issuecomment-5378442462).
+
+- Feature commit: `808a91f69b9c90e4783da7cd31f680dd512a1f55`
+- Result-document commit: `d9d35fce7d21240ab596c10bf6d9b0c1a0652f22`
+- Exact tested feature binary: 374,542,888 bytes; SHA-256 `052744cdf64bd5e1e04a26e93360d1ed417e0bbc8dc0dfab6dfefc19f47bf8c4`
+- Exact merged rebuild: 374,600,648 bytes; SHA-256 `300c9bdb002c3ae90209c9d36aa4767d529947ac87507be7fedd7d8ddace40cc`
+
+The exact merged rebuild passed after merge, but it did not receive a separate foreground run. The accepted foreground A/B used clean exact feature identity `v.0.18.0-111-g808a91f6`, whose behavior matches the merged feature source.
+
+### Excluded discovery smoke
+
+Run `20260822-011232-fork` used a pre-commit binary with a dirty source identity. It was stopped and excluded from every correctness, counter, and performance result. The exact committed feature branch was rebuilt before the accepted pair.
+
+### Accepted selector-off/on pair
+
+Both accepted runs used the same exact feature binary, foreground Gamescope, the correctly lit cannery scene, controller slot 0, 48 kHz stereo, phase timing `0`, command envelope `0`, `budget256`, cache dump, GPU restoration, and exit `0`.
+
+| Setting | Run | Class records | Final-600 mean FPS | Median FPS | Median frame time |
+|---|---|---:|---:|---:|---:|
+| Statistics off | `20260822-011524-fork` | 0 | 10.342300 | 10.007750 | 99.923000 ms |
+| Statistics on | `20260822-011758-fork` | 98 | 10.272506 | 10.005800 | 99.942250 ms |
+
+Enabled relative to disabled changed mean FPS by −0.674840%, median FPS by −0.019485%, and median frame time by +0.019265%. The settled medians are effectively unchanged. This validates a low-impact diagnostic, not a speedup.
+
+| Tagged class | Acquisitions | Contended | Contention rate | Pause iterations | Maximum pause count |
+|---|---:|---:|---:|---:|---:|
+| Sleep queue | 304,531 | 70,455 | **23.135576%** | 3,074,155,468 | 950,536 |
+| Slab allocator | 100,030 | 0 | 0% | 0 | 0 |
+| Generic | 0 | 0 | — | 0 | 0 |
+| Page manager | 0 | 0 | — | 0 | 0 |
+| Region manager | 0 | 0 | — | 0 | 0 |
+
+The zero page/region rows do not mean those subsystems never synchronize. On this platform build they use the adaptive-mutex path rather than `Common::SpinLock`, so they are outside this counter family.
+
+### Foreground screenshot proof
+
+| Run | Screenshot | Size | SHA-256 |
+|---|---|---:|---|
+| Statistics off | [Control foreground](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-off.png) | 1,317,827 bytes | `87a2803cabf3fa8b83c60ab01026139ed01d2984e7b0c631bf7b96e5f578852c` |
+| Statistics on | [Diagnostic foreground](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-on.png) | 1,324,609 bytes | `af69f17e5f2002e298b60e17bdf5577a22c522242a4b7d2c4431c7bc61afbd20` |
+
+Both show Delsin, complete lit cannery geometry, tutorial text, objective, shadows, and a visible 10 FPS overlay. They prove equivalent scene reachability and rendering, not playability or an FPS improvement.
+
+### Published evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Exact comparison and attribution report](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-attribution.txt) | 4,534 bytes | `1450f8bdab1130b0701c0f4e51379c50760a459825969b556a2c533fac6b2b16` |
+| [Off screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-off.png) | 1,317,827 bytes | `87a2803cabf3fa8b83c60ab01026139ed01d2984e7b0c631bf7b96e5f578852c` |
+| [On screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-on.png) | 1,324,609 bytes | `af69f17e5f2002e298b60e17bdf5577a22c522242a4b7d2c4431c7bc61afbd20` |
+| [Off performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-off-performance.txt) | 1,066 bytes | `c0f921fc7cde70998d050a20186057ecf2bf4b3036d44df763820332b884cce6` |
+| [On performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-on-performance.txt) | 1,066 bytes | `d34e01171bcdd638bd8cc6d0c1f9460433392bceee6003d75a6e9ee1d6d36d74` |
+| [Off system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-off-system.txt) | 5,914 bytes | `8288d69c332cdcb5098a180d08e4ee5003f5ea114750d3ba566978b0b3431de0` |
+| [On system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-on-system.txt) | 5,918 bytes | `d42a15ba74ef13ced2be0b84f15d24704261faafb112b4fe63a7547df600e654` |
+| [Off compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-off-console.log.gz) | 30,867 bytes | `71305e1077954e3c9100dc832422639a86cb956c6a3178d7d606a187eced73a5` |
+| [On compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-spinlock-class-on-console.log.gz) | 33,917 bytes | `d15a889b9f4e38695b399f916e21d8c8bfdc133127046d657123e1adb0d4ebd6` |
+
+Decision: **merge and retain the off-by-default attribution diagnostic, keep its stable profile at `0`, and move any wait-policy experiment to the sleep queue only. No performance gain is claimed.**
+
+Completion snapshot: issue #85 closed completed; PR #86 merged; topic pruned locally and remotely; both source worktrees clean at `a10baafb`; statistics default `0`; no emulator running.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -3023,6 +3093,7 @@ Completion snapshot: both source worktrees were clean at accepted merge `71cac55
 - The exact merged profile then reached the same lit cannery scene at 10.01605 median FPS with `budget256`, phase timing `0`, controller slot 0, 48 kHz stereo, cache close, exit `0`, and verified GPU restoration. This is a repeatable stationary-scene result around 10 FPS—not a 30 FPS, whole-game, or playable-performance claim.
 - [Issue #83](https://github.com/deucebucket/shadPS4/issues/83) closed not planned after exact merged-source calibration found both adjacent budgets slightly worse than 256: 128 changed mean/median FPS by −1.116677%/−0.068390%, while 512 changed them by −1.431554%/−0.079872%. No source branch, commit, or PR was created.
 - [Issue #84](https://github.com/deucebucket/shadPS4/issues/84) closed completed after a source-free post-readback CPU profile found `Common::SpinLock::lock` at 27.19% of sampled user cycles. Caller stacks did not identify the owning lock class, so the next gate is attribution rather than a global replacement.
+- [Issue #85](https://github.com/deucebucket/shadPS4/issues/85) closed completed and [PR #86](https://github.com/deucebucket/shadPS4/pull/86) merged off-by-default class counters at `a10baafbc01516734150e38d4e71aa07bc07cdd0`; the accepted pair attributed measured spinning to the sleep queue with effectively unchanged settled median performance.
 
 ## Current work map
 
@@ -3100,6 +3171,8 @@ Completion snapshot: both source worktrees were clean at accepted merge `71cac55
 | [Corrective work-budget PR #82](https://github.com/deucebucket/shadPS4/pull/82) | Merged | Work tracking no longer depends on phase timing; `budget256` selected safely |
 | [Work-budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83) | Closed; not planned | Adjacent 128/512 budgets were slightly worse; retain 256 with no source change |
 | [Post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84) | Closed; completed | Hot common spin-lock function proved; owning lock class remains unknown |
+| [Spin-lock class attribution #85](https://github.com/deucebucket/shadPS4/issues/85) | Closed; completed | Sleep queue owns measured spin storm; supports a class-only next gate |
+| [Spin-lock class counters PR #86](https://github.com/deucebucket/shadPS4/pull/86) | Merged | Off-by-default bounded counters; no lock behavior or performance claim |
 
 ### RR — Really Readable rundown
 
@@ -3138,7 +3211,7 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 15. Keep GPU timestamps off for normal play. Do not optimize the barrier/copy as though it explains the current-buffer wait; first separate earlier recorded GPU work from host wait/wake overhead with behavior-neutral evidence.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding submit/wait boundaries; separate driver/timeline work from host schedule/sleep/wake latency.
 17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering, input, audio, shutdown, and repeated pacing gains before calling it a whole-game or playable result.
-18. Add off-by-default per-lock-class contention attribution. Do not globally replace spin locks from a shared-symbol profile whose callers cannot distinguish page tracking, region tracking, slab allocation, or sleep-queue ownership.
+18. Keep spin-lock class statistics default `0`. Test a bounded wait only on the sleep queue, with matched foreground controls; require lower measured contention and preserved or improved FPS/frame time. Do not change `Common::SpinLock` globally.
 
 ## How to reproduce benchmarks
 

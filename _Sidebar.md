@@ -55,6 +55,8 @@
 - [Merged corrective budget PR #82](https://github.com/deucebucket/shadPS4/pull/82)
 - [Closed budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83)
 - [Completed post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84)
+- [Completed spin-lock attribution #85](https://github.com/deucebucket/shadPS4/issues/85)
+- [Merged spin-lock counters PR #86](https://github.com/deucebucket/shadPS4/pull/86)
 
 ## Fork
 
