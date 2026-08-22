@@ -47,6 +47,8 @@
 - [Merged phase-timing PR #74](https://github.com/deucebucket/shadPS4/pull/74)
 - [Completed readback GPU timestamps #75](https://github.com/deucebucket/shadPS4/issues/75)
 - [Merged GPU-timestamp PR #76](https://github.com/deucebucket/shadPS4/pull/76)
+- [Completed readback command envelope #77](https://github.com/deucebucket/shadPS4/issues/77)
+- [Merged command-envelope PR #78](https://github.com/deucebucket/shadPS4/pull/78)
 
 ## Fork
 

@@ -1,0 +1,74 @@
+Issue 77 / PR 78 precise-readback command-envelope evidence
+Date: 2026-08-21 America/Chicago
+
+Repository result
+- issue 77: closed completed
+- PR 78: merged, non-draft
+- feature commit: 5afbdf81
+- result-document commit: af9cae5f
+- merge commit: 5768b748c4d1b3c160fe2a700a5578da8291a515
+- topic branch: pruned locally and remotely
+
+Mechanism
+- opt-in fixed pool: 64 slots x 3 GPU timestamps
+- each marked slot is tied to its exact timeline tick
+- a marked slot cannot be reused until its completed result is consumed
+- selector off: no envelope query pool and no timestamp commands
+- selector on: no additional submit or wait
+- query failures and slot exhaustion are counted explicitly
+
+Feature binary and foreground run
+- feature binary: 374479656 bytes
+- feature binary SHA-256: 9287b1f3d2b2bfc7a4666bc28107dad9e93b5875a1798664638996ab78dae48a
+- run: 20260821-231302-fork
+- tail eight: 677 valid samples, 0 failures, 0 slot exhaustions
+- GPU before readback: 2118.567 ms
+- GPU barrier/copy: 23.927 ms
+- full GPU envelope: 2145.069 ms
+- CPU current-command-buffer wait: 2569.242 ms
+- envelope/current-wait share: 83.490%
+- copy/current-wait share: 0.931%
+- gameplay, controller slot 0, motion sensors, 48 kHz stereo, cache dump, exit 0
+- clean screenshot: 3194969 bytes; SHA-256 f034d0c2216226e7ca1cef568d15b1212422b91fccf64eebb6ea98243f75d529
+- HUD screenshot: 1468153 bytes; SHA-256 5e0945639e309da78540abbb2c481f609733ab0df0413d1caaed87a5f86c23e5
+- raw console.log: 238373 bytes; SHA-256 4cf59f3192fa994fb49e9caf44399d1e7fe7105716deff9e43c7f83ede3555d8
+- performance-summary.txt: 1064 bytes; SHA-256 6c67cd9de7db46b77f84a13409dc16fb6b79748b559a25a4b23aa30b2afecc26
+- system.txt: 5579 bytes; SHA-256 f21e79ca23e415a4903d9ccab38b196fd7a93f3d7e109f4e30e0585beb62e778
+
+Excluded merged-binary pre-start handshake attempts
+- retained runs: 20260821-232120-fork, 20260821-232330-fork, 20260821-232450-fork
+- all three stopped before game or diagnostic startup
+- exact console message: IPC: Failed to acquire run semaphore, closing process.
+- each console.log: 382 bytes; SHA-256 1dcd05a1be55f10072eb192f60315bec0afc98abb78aac29dae671ce20ffacfa
+- each exit-status.txt: 4 bytes; SHA-256 9d9b18720961e9b4689fd763b85e7b6f36160ccd3a8a1c9ddc5103bb0f66c396; wrapper exit 143
+- system SHA-256 by run:
+  - 20260821-232120-fork: a912dcaf34ba565536fded1ebf8766add47feb3f8732306d2a40e942a460c626
+  - 20260821-232330-fork: 1a3e1a0aff759c4e960058a2b1a9ac94f561a1fabc553e799e01014aadb089a6
+  - 20260821-232450-fork: 75544c72f5c05911b604296093b4d296a55a8e5df0797aaf88524478c9c481a6
+- classification: excluded wrapper-handshake evidence, not emulator, game, or diagnostic failure
+
+Exact merged binary and accepted delayed-feed run
+- merged binary: 374533320 bytes
+- merged binary SHA-256: 1942205f7d3e91a9b4296991580ebf29e20598c4b96f198b07d579446f5921c0
+- run: 20260821-232539-fork
+- tail eight: 672 valid samples, 0 failures, 0 slot exhaustions
+- GPU before readback: 3248.368 ms
+- GPU barrier/copy: 34.593 ms
+- full GPU envelope: 3285.313 ms
+- CPU current-command-buffer wait: 3746.271 ms
+- envelope/current-wait share: 87.696%
+- copy/current-wait share: 0.923%
+- 772 MangoHud samples; median 8.57 FPS; diagnostic context only
+- correct foreground gameplay, controller slot 0, gyro/accelerometer, 48 kHz stereo, cache dump, exit 0
+- clean screenshot: 3184126 bytes; SHA-256 8679e31276f75525464aaefc5c148af0aa462444d9cb396e27847085b0d7fb1e
+- HUD screenshot: 1464247 bytes; SHA-256 90cc1a5b0d3b8b2941cb442f6b658834d696e7acf66185989428972de44ec9e2
+- raw console.log: 160412 bytes; SHA-256 23f0e27bfb15e74b62dc8c48f359cbaf64eb497872856788da55c11f8c6cfe5a
+- performance-summary.txt: 1062 bytes; SHA-256 b008c6fbe8a5ade15ce6cdf814c7f433c1d89e0e2d63e5322b3a530b9ba91f5e
+- system.txt: 5553 bytes; SHA-256 6fa855ff0577c50b807c0d248d558a644b96755fc5518c73cc963c3b81892d08
+
+Verdict
+- accepted opt-in diagnostic infrastructure only
+- earlier recorded GPU commands account for about 98.9% of the measured GPU envelope before the readback copy
+- the remaining CPU-versus-GPU gap is not attributed; driver, timeline, scheduling, and wake overhead remain possible contributors
+- no FPS or playability improvement claimed
+- completion state: phase diagnostic default 0, selector file absent, GPU property auto, no emulator, worktrees clean/synced

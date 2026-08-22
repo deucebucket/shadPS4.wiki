@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**GPU timestamps now show that the barrier-and-copy commands are only a small part of the current-command-buffer wait.** In the exact merged run, 673 valid samples measured 34.587 ms of GPU time from the pre-copy barrier through the copy versus 3,649.430 ms of host-observed current-buffer wait: **0.948%**. [Issue #75](https://github.com/deucebucket/shadPS4/issues/75) is closed completed and [PR #76](https://github.com/deucebucket/shadPS4/pull/76) is merged at `6cb7425e`. This is a diagnostic milestone—not an FPS gain—and the game is still not playable.
+**Command-envelope timestamps now show where most measured GPU time sits.** In the exact merged tail, 3,248.368 ms occurred before the readback barrier/copy, while the copy span was 34.593 ms. The full 3,285.313 ms GPU envelope covered 87.696% of the 3,746.271 ms current-buffer host wait. [Issue #77](https://github.com/deucebucket/shadPS4/issues/77) is closed completed and [PR #78](https://github.com/deucebucket/shadPS4/pull/78) is merged at `5768b748`. This is a diagnostic milestone—not an FPS gain—and the game is still not playable.
 
-![Exact merged GPU-timestamp foreground proof with HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-gpu-timestamp-merged-hud.png)
+![Exact merged command-envelope foreground proof with HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-command-envelope-merged-hud.png)
 
-The 1,467,718-byte screenshot has SHA-256 `9288eb9de959f8c275054609c9551b9d8011688beff76da931412ec059ec639b`. It proves the exact merged binary rendered Delsin, the lit cannery, objective, and controller prompt in foreground Gamescope. Its visible **7 FPS** is also an honest reminder that correctness is not playability.
+The 1,464,247-byte screenshot has SHA-256 `90cc1a5b0d3b8b2941cb442f6b658834d696e7acf66185989428972de44ec9e2`. It proves the exact merged binary rendered Delsin, the lit cannery, objective, and controller prompt in foreground Gamescope. Its visible **7 FPS** is also an honest reminder that correctness is not playability.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** an opt-in **GPU timestamp** diagnostic put device-clock markers around the precise-readback barrier and copy. Across three foreground tails it produced 643–673 valid samples with zero timestamp failures.
-- **What it means:** the barrier-and-copy commands consumed only about 0.9–1.1% of the much longer host wait for the current command buffer. Optimizing those commands alone cannot explain the other ~99%.
-- **Why:** a GPU timestamp measures time between two points on the GPU's own command stream. The host wait also includes commands recorded earlier in the same buffer and the time for the CPU thread to sleep and wake; this gate does not separate those remaining parts.
-- **What the next test proves — Unknown:** behavior-neutral evidence must distinguish earlier recorded GPU work from host wait/wake overhead before another optimization is chosen.
+- **What happened — Proven:** an opt-in **command envelope** measured GPU time from the start of the exact submitted command buffer through the readback copy. Feature and merged tails produced 677 and 672 valid samples, with zero query failures or slot exhaustions.
+- **What it means:** about 98.9% of the measured GPU envelope occurred before the readback copy. Earlier recorded GPU commands—not the copy itself—dominate this measured GPU interval.
+- **Why:** a command buffer is a batch. The readback copy sits near its end, after substantial GPU work that was already recorded into the same batch.
+- **What the next test proves — Unknown:** the 460.958 ms difference between the exact merged GPU envelope and host wait still needs separation into driver/timeline handling and host schedule/sleep/wake time.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source/runtime is merged [`6cb7425eb782fe5dec1f826e7c76e62be7600cc0`](https://github.com/deucebucket/shadPS4/commit/6cb7425eb782fe5dec1f826e7c76e62be7600cc0). The exact merged binary is 374,484,208 bytes, SHA-256 `36460ffa2fea8cfe9d74e5eb3979f201ed94bdc94bf0915efa2d57fe4de7d477`.
-- **What it means:** GPU timestamp collection is available for controlled development runs but remains opt-in. When disabled, no timestamp query pool is created and no timestamp commands are recorded.
-- **Why:** the diagnostic is accepted because it answers a bounded measurement question without changing selector-off behavior. It is not accepted as a performance profile.
-- **What the next test proves — Unknown:** a separate measurement must account for earlier GPU work and host wait/wake time while preserving normal scheduling.
+- **What happened — Proven:** accepted source/runtime is merged [`5768b748c4d1b3c160fe2a700a5578da8291a515`](https://github.com/deucebucket/shadPS4/commit/5768b748c4d1b3c160fe2a700a5578da8291a515). The exact merged binary is 374,533,320 bytes, SHA-256 `1942205f7d3e91a9b4296991580ebf29e20598c4b96f198b07d579446f5921c0`.
+- **What it means:** command-envelope collection is available for controlled development runs but remains opt-in. When disabled, no envelope query pool or timestamp commands exist.
+- **Why:** the fixed 64×3 slot design associates each marked sample with its exact timeline tick and will not reuse a marked slot before its result is consumed. Enabling it adds no submit or wait.
+- **What the next test proves — Unknown:** a separate behavior-neutral diagnostic must explain the CPU-versus-GPU gap without changing the accepted normal path.
 
-Issue #75 completion snapshot: [PR #76](https://github.com/deucebucket/shadPS4/pull/76) is merged, issue #75 is closed completed, and the topic is pruned locally and remotely. Exact merged run `20260821-225324-fork` used embedded identity `deck-second-son v.0.18.0-101-g6cb7425e`, registered controller/audio, accepted supported IPC `STOP`, dumped cache, and exited `0`. GPU timestamps remain opt-in. Upstream remained fetch-only and untouched.
+Issue #77 completion snapshot: [PR #78](https://github.com/deucebucket/shadPS4/pull/78) is merged, issue #77 is closed completed, and the topic is pruned locally and remotely. Exact merged run `20260821-232539-fork` used the accepted delayed command feed, registered controller/motion/audio, dumped cache, and exited `0` through supported IPC `STOP`. The phase diagnostic resolves to default `0`, its selector file is absent, GPU state is `auto`, no emulator remains, and source worktrees are clean/synchronized. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -73,6 +73,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Rejected copied-range barrier issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [closed unmerged draft PR #72](https://github.com/deucebucket/shadPS4/pull/72) — scope fell below 0.6%, but the cooled reverse pair rejected a speedup
 - [Completed readback-phase timing issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [merged PR #74](https://github.com/deucebucket/shadPS4/pull/74) — separates prior backlog from current-command-buffer waiting; diagnostic only
 - [Completed readback GPU-timestamp issue #75](https://github.com/deucebucket/shadPS4/issues/75) / [merged PR #76](https://github.com/deucebucket/shadPS4/pull/76) — barrier-through-copy GPU span is only about 0.9–1.1% of current-buffer host wait; diagnostic only
+- [Completed command-envelope issue #77](https://github.com/deucebucket/shadPS4/issues/77) / [merged PR #78](https://github.com/deucebucket/shadPS4/pull/78) — earlier recorded commands occupy about 98.9% of the measured GPU envelope; diagnostic only
 
 ## Snapshot
 
@@ -112,6 +113,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Copied-range readback barrier | Rejected: 0.420–0.581% scope, but cooled reverse median FPS −0.108773% and p95 frame time +22.846051% | [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [PR #72](https://github.com/deucebucket/shadPS4/pull/72) |
 | Readback phase timing | Merged diagnostic: prior backlog 38.284%, current command buffer 59.703% in exact merged tail; no FPS claim | [Issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [PR #74](https://github.com/deucebucket/shadPS4/pull/74) |
 | Readback GPU timestamps | Merged diagnostic: exact merged barrier-through-copy GPU span 34.587 ms versus 3,649.430 ms current-buffer wait (0.948%); no FPS claim | [Issue #75](https://github.com/deucebucket/shadPS4/issues/75) / [PR #76](https://github.com/deucebucket/shadPS4/pull/76) |
+| Readback command envelope | Merged diagnostic: 3,248.368 ms before readback, 34.593 ms copy, 3,285.313 ms full envelope / 87.696% of host wait; no FPS claim | [Issue #77](https://github.com/deucebucket/shadPS4/issues/77) / [PR #78](https://github.com/deucebucket/shadPS4/pull/78) |
 
 ## Next gates
 
@@ -130,12 +132,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 13. Keep the copied-range barrier selector file absent. Do not interpret the 0.420–0.581% byte scope as elapsed-time savings. A successor must target a different measured component of the readback wait and pass cooled reverse-order foreground controls.
 14. Keep phase timing off for normal play. Add behavior-neutral counters that decompose work already recorded into the current command buffer; do not label its 59.703% share as pure readback-copy cost.
 15. Keep GPU timestamps off for normal play. The measured barrier-and-copy span is only about 0.9–1.1% of current-buffer wait; next separate earlier recorded GPU commands from host wait/wake overhead rather than optimizing the copy in isolation.
+16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding a new submit or wait; separate driver/timeline handling from host scheduling and wake latency.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** merged GPU timestamps measured the readback barrier-through-copy span at only 0.895%, 1.059%, and 0.948% of current-buffer host wait across three foreground tails.
-- **What it means:** this closes one measurement question but does not speed up the emulator. The exact merged HUD shows 7 FPS, which is not playable.
-- **Why:** most of the host-observed wait lies outside the timestamped readback commands. Earlier GPU work and CPU wait/wake overhead remain possible contributors, not proven causes.
-- **What the next test proves — Unknown:** a behavior-neutral split between earlier recorded GPU work and host waiting can identify where the remaining ~99% actually goes.
+- **What happened — Proven:** merged command-envelope timing measured 3,248.368 ms before readback and 34.593 ms in the barrier/copy, covering 87.696% of the exact merged host wait.
+- **What it means:** earlier recorded GPU commands dominate the measured envelope, but the diagnostic does not speed up the emulator. The exact merged HUD shows 7 FPS, which is not playable.
+- **Why:** the GPU envelope ends before the CPU wait returns. The remaining 460.958 ms can include driver/timeline work and host scheduling or wake latency, but this run cannot divide those causes.
+- **What the next test proves — Unknown:** behavior-neutral host/timeline timing can explain the gap while preserving the accepted command schedule.
