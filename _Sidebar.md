@@ -43,6 +43,8 @@
 - [Closed unmerged hot-buffer draft #70](https://github.com/deucebucket/shadPS4/pull/70)
 - [Rejected copied-range barrier #71](https://github.com/deucebucket/shadPS4/issues/71)
 - [Closed unmerged range-barrier draft #72](https://github.com/deucebucket/shadPS4/pull/72)
+- [Completed readback phase timing #73](https://github.com/deucebucket/shadPS4/issues/73)
+- [Merged phase-timing PR #74](https://github.com/deucebucket/shadPS4/pull/74)
 
 ## Fork
 

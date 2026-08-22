@@ -1,0 +1,117 @@
+Issue 73: precise-readback wait-phase diagnostic
+Date: 2026-08-21
+
+RR - Really Readable rundown
+
+What changed?
+The optional diagnostic waits for older submitted GPU work first. It then submits and waits for
+the command buffer that contains the current precise-readback copy. The normal selector-off path
+still performs the original single submit and wait.
+
+What does that mean?
+The old Finish number mixed two kinds of delay together. The corrected counter now shows that both
+older GPU backlog and the current command buffer matter. In the exact clean-exit run, the split was
+23.926% older backlog and 73.938% current-command-buffer wait. Another exact foreground run split
+38.091% / 59.963%.
+
+Why should I trust it?
+The corrected binary identity, foreground screenshot, controller/audio markers, exact counter
+summaries, failure exclusions, and supported exit-0 path are listed below. The diagnostic defaults
+to off, requires existing readback statistics, and does not change the accepted path when off.
+
+What happens next?
+Keep phase timing off for normal play. Add counters that decompose work already recorded into the
+current command buffer before changing synchronization again. Do not call this an FPS win.
+
+Exact source and binary
+- source branch: diag/readback-phase-timing
+- source commit: 3263a692ee4d2c58cec40de85f4c47e99b877818
+- base: 66b91bb1f97a903987902b0a788f98830beb1c2c
+- binary: /home/deck/Projects/shadPS4-sync-clean/build-deck/shadps4
+- binary bytes: 374359136
+- binary SHA-256: c4892933137727a262151138e1baa31a393082ec51bd978b5feb300b04d3f8de
+- embedded branch: diag/readback-phase-timing
+- embedded description: v.0.18.0-96-g3263a692
+
+Accepted evidence run: exact clean exit
+- run: /home/deck/Games/shadPS4-second-son/runs/20260821-221744-fork
+- selector source/value: environment / 1
+- foreground path: saved cannery gameplay; world/cannery archives loaded
+- controller: one controller; gamepad registered for slot 0; gyro and accelerometer initialized
+- main audio: Default Device, 48000 Hz, 2-channel output, 8-channel guest
+- pad speaker: Default Device, 48000 Hz, 1-channel output, 1-channel guest
+- play time at stop: 0:01:59
+- shutdown: supported shadPS4 IPC STOP; cache dumped
+- exit status: 0
+- counter intervals: tail 8 of 58
+- requests: 1024 (474 writes, 550 reads)
+- downloaded bytes: 134703744
+- measured finish: 3346.995 ms
+- prior-submission wait: 800.815 ms (23.926%)
+- current-command-buffer wait: 2474.714 ms (73.938%)
+- request rate: 97.091/s
+- finish share of interval wall time: 31.735%
+- buffer-table drops: 0
+- whole-run MangoHud: 1198 samples, 7.51 median FPS, 133.13 ms median frame time
+- interpretation: correctness and diagnostic proof only; startup contaminates whole-run metrics
+
+Accepted visual/counter evidence run: exact corrected binary
+- run: /home/deck/Games/shadPS4-second-son/runs/20260821-220614-fork
+- screenshot: foreground-phase-timing.png
+- screenshot bytes: 1324907
+- screenshot SHA-256: 2e6dfa6209f8e505af76beab5c831428c8fc77488acb32bd77d1e65cfb8b578a
+- visible proof: correctly lit cannery, Delsin, foreground geometry, objective/tutorial HUD
+- controller/audio: same slot-0 and 48 kHz stereo markers as the clean-exit run
+- counter intervals: tail 8 of 86
+- requests: 1024 (448 writes, 576 reads)
+- downloaded bytes: 139491776
+- measured finish: 2854.330 ms
+- prior-submission wait: 1087.239 ms (38.091%)
+- current-command-buffer wait: 1711.542 ms (59.963%)
+- request rate: 121.326/s
+- finish share of interval wall time: 33.819%
+- buffer-table drops: 0
+- exit status: 130, external Ctrl-C after foreground evidence
+
+Excluded and negative runs
+- 20260821-220348-fork: excluded discovery build. The first implementation measured phase values
+  per buffer but omitted them from request aggregation, so emitted phase totals were zero. Its
+  embedded branch metadata was also stale. This led to corrective commit 3263a692.
+- 20260821-220921-fork: exact corrected binary and valid foreground/counter evidence, but the file
+  name foreground-phase-timing-clean-exit.png is misleading. Direct X11 window destruction caused
+  a GpuComm access violation and exit 133. It proves that window destruction is not the supported
+  shutdown path; it is not accepted as clean-exit evidence.
+- 20260821-221422-fork: exact corrected binary, stopped with external Ctrl-C while validating the
+  configured quit route; exit 130. A host X11 capture saw the direct-scanout black plane and is not
+  visual game evidence.
+
+Decision
+Accept the disabled-by-default diagnostic after code review. It answers the bounded question and
+preserves the selector-off behavior. It does not improve FPS. The current command buffer can contain
+earlier recorded GPU work in addition to the readback copy, so the next gate is behavior-neutral
+workload decomposition inside that command buffer.
+
+Exact merged-binary confirmation
+- merge commit: f425f9909f53fa02b91fd46953249c6c296c2959
+- accepted branch: deck-second-son
+- accepted binary: /home/deck/Projects/shadPS4-deck-runtime/build-deck/shadps4
+- binary bytes: 374416904
+- binary SHA-256: a832ccd3933ff1bd82872989ff0c237262563ee6bf8e1397505b69c6cbc4988c
+- embedded description: v.0.18.0-98-gf425f990
+- run: /home/deck/Games/shadPS4-second-son/runs/20260821-222920-fork
+- controller/audio: slot 0; 48000 Hz stereo main output; 48000 Hz mono pad speaker
+- counter intervals: tail 8 of 45
+- requests: 1024 (632 writes, 392 reads)
+- downloaded bytes: 166125888
+- measured finish: 4532.446 ms
+- prior-submission wait: 1735.199 ms (38.284%)
+- current-command-buffer wait: 2705.998 ms (59.703%)
+- request rate: 75.809/s
+- finish share of interval wall time: 33.555%
+- buffer-table drops: 0
+- whole-run MangoHud: 944 samples, 8.53 median FPS, 117.18 ms median frame time
+- shutdown: supported shadPS4 IPC STOP; cache dumped; exit status 0
+- console: 166242 bytes, SHA-256 cc0001ff2e542524c85fe971f9558e177414c210b204b32cd61dbecfed67df40
+- performance summary: 1061 bytes, SHA-256 df2d6732d251dfd99b140748ddb98f92f91f1ad87ca6b7d49f82517344c919cf
+- system proof: 5553 bytes, SHA-256 df6a39cdceb47c0b0a9891a1f850f7e22443e7128e3bbc4ba9290c29a60e183a
+- interpretation: exact merged identity and clean shutdown confirmed; no new FPS claim

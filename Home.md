@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**The copied-range barrier prototype proved a dramatic scope reduction but no repeatable foreground speedup.** Its barrier covered only 0.420–0.581% of the whole-buffer scope. The first pair was neutral, the apparent A2/C2 gain was invalidated by thermal/order and request-mix differences, and the cooled reverse pair measured candidate median FPS −0.108773% with p95 frame time +22.846051%. [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) is closed not planned and draft [PR #72](https://github.com/deucebucket/shadPS4/pull/72) is closed unmerged. The game is still not playable.
+**Merged phase timing now separates older GPU backlog from the wait for the current command buffer.** In the exact merged run, the last eight intervals attributed 1,735.199 ms (38.284%) to prior submissions and 2,705.998 ms (59.703%) to the current command buffer. [Issue #73](https://github.com/deucebucket/shadPS4/issues/73) is closed completed and [PR #74](https://github.com/deucebucket/shadPS4/pull/74) is merged at `f425f990`. This is a diagnostic milestone—not an FPS gain—and the game is still not playable.
 
-![Rejected copied-range barrier candidate in cooled foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-hud.png)
+![Corrected premerge phase-timing foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-phase-timing-premerge-foreground.png)
 
-The 1,322,900-byte cooled A3 HUD screenshot has SHA-256 `f72326ccaaeaf9c361303007259e8698aa2b0ddf4ad061acfec555f9364834a9`. It proves correct lighting, Delsin, the cannery, movement prompt, objective, and foreground reachability with the candidate active. It does not prove a speedup.
+The 1,324,907-byte screenshot has SHA-256 `2e6dfa6209f8e505af76beab5c831428c8fc77488acb32bd77d1e65cfb8b578a`. It proves correct foreground rendering with the corrected premerge binary. The exact merged identity is proved separately by the merged run's system, console, IPC `STOP`, cache dump, and exit `0`; this screenshot is not falsely presented as a merged-binary capture.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the candidate replaced each whole-buffer transfer-read barrier with one barrier around the smallest contiguous span actually copied. The scope fell below 0.6%, but the foreground benefit did not replicate.
-- **What it means:** making the synchronization region much smaller is technically real, yet it is not a useful optimization for this scene by itself. The draft is rejected.
-- **Why:** a **barrier** orders GPU memory access; its byte range can be narrowed without necessarily reducing the time the GPU must wait. The run order, thermals, and request mix made the middle pair incomparable, while the cooled reverse pair was slightly slower with worse tail frame time.
-- **What the next test proves — Unknown:** a future experiment must target a different part of the readback wait rather than assuming the nominal barrier byte range is the dominant cost.
+- **What happened — Proven:** the optional diagnostic first waits for already-submitted GPU work, then submits and waits for the command buffer containing the current precise readback.
+- **What it means:** the old `Finish` number combined two delays. Both are substantial, and the current-command-buffer side is larger in the exact merged run.
+- **Why:** **prior backlog** is work already submitted to the GPU. The **current command buffer** is the batch being submitted now—but it can contain earlier recorded GPU commands as well as the readback copy, so 59.703% is not a pure-copy measurement.
+- **What the next test proves — Unknown:** behavior-neutral command-buffer workload counters must decompose what was already recorded before changing synchronization again.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source/runtime remains merged [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c). Tested implementation `ebfd1be553df9f6a4cd93b9b297e161af1840360` and docs-only final `4f9c548b` remain only in closed draft PR #72 history.
-- **What it means:** the range-barrier selector is absent and normal whole-buffer barrier behavior remains selected.
-- **Why:** a smaller synchronization scope did not produce a repeatable foreground benefit, so it does not replace the accepted path.
-- **What the next test proves — Unknown:** the next readback design must measure a different source of waiting and beat a cooled reverse-order control.
+- **What happened — Proven:** accepted source/runtime is merged [`f425f9909f53fa02b91fd46953249c6c296c2959`](https://github.com/deucebucket/shadPS4/commit/f425f9909f53fa02b91fd46953249c6c296c2959). The exact merged binary is 374,416,904 bytes, SHA-256 `a832ccd3933ff1bd82872989ff0c237262563ee6bf8e1397505b69c6cbc4988c`.
+- **What it means:** the phase diagnostic is available for controlled development runs but remains off for normal play. Selector-off behavior is the original single submit-and-wait path.
+- **Why:** enabling the diagnostic inserts an extra scheduling boundary, so it is scheduling-changing—not a transparent performance counter. Default-off containment prevents it from silently changing normal play.
+- **What the next test proves — Unknown:** disabled, behavior-neutral workload counters inside the current command buffer can identify the next target without perturbing scheduling.
 
-Issue #71 completion snapshot: `deck-runtime` and `sync-clean` were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`. Stable `deck-runtime` retained its 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`; `sync-clean` remained detached at accepted source. The range-barrier selector file was absent, the topic was pruned locally and remotely, GPU state was `auto`, and no emulator remained running. Upstream remained fetch-only and untouched.
+Issue #73 completion snapshot: [PR #74](https://github.com/deucebucket/shadPS4/pull/74) is merged, issue #73 is closed completed, and the topic is pruned. Exact merged run `20260821-222920-fork` used the embedded identity `deck-second-son v.0.18.0-98-gf425f990`, registered controller/audio, accepted supported IPC `STOP`, dumped cache, and exited `0`. The phase diagnostic remains disabled by default. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -71,6 +71,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed per-buffer readback counters #67](https://github.com/deucebucket/shadPS4/issues/67) / [merged PR #68](https://github.com/deucebucket/shadPS4/pull/68) — two 21 MiB buffers dominate bytes; finish timing remains associative
 - [Rejected byte-dominant host-visible issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [closed unmerged draft PR #70](https://github.com/deucebucket/shadPS4/pull/70) — copy work fell, but final-600 median FPS regressed 5.167774%
 - [Rejected copied-range barrier issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [closed unmerged draft PR #72](https://github.com/deucebucket/shadPS4/pull/72) — scope fell below 0.6%, but the cooled reverse pair rejected a speedup
+- [Completed readback-phase timing issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [merged PR #74](https://github.com/deucebucket/shadPS4/pull/74) — separates prior backlog from current-command-buffer waiting; diagnostic only
 
 ## Snapshot
 
@@ -108,6 +109,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Per-buffer readback contributions | Merged: two 21 MiB buffers account for 96.022646% of tail-eight bytes; zero table drops | [Issue #67 result](https://github.com/deucebucket/shadPS4/issues/67#issuecomment-5377055153) / [PR #68](https://github.com/deucebucket/shadPS4/pull/68) |
 | Byte-dominant host-visible runtime | Rejected: bytes −28.745901% and copies −62.643272%, but median FPS −5.167774% and frame time +4.914525% | [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [PR #70](https://github.com/deucebucket/shadPS4/pull/70) |
 | Copied-range readback barrier | Rejected: 0.420–0.581% scope, but cooled reverse median FPS −0.108773% and p95 frame time +22.846051% | [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [PR #72](https://github.com/deucebucket/shadPS4/pull/72) |
+| Readback phase timing | Merged diagnostic: prior backlog 38.284%, current command buffer 59.703% in exact merged tail; no FPS claim | [Issue #73](https://github.com/deucebucket/shadPS4/issues/73) / [PR #74](https://github.com/deucebucket/shadPS4/pull/74) |
 
 ## Next gates
 
@@ -124,12 +126,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 11. Keep upstream fetch-only and integrate reviewed changes through the owned fork. The current source graph is zero commits behind; do not mistake source synchronization or a smoke-run median for a performance improvement.
 12. Keep the host-visible selector file absent. Do not promote the rejected `0x26cf58000` lineage candidate despite its copy-work reduction. A successor must first isolate remaining wait/queue cost under a matched request mix, then reproduce a foreground FPS/frame-time benefit before profile or code retention.
 13. Keep the copied-range barrier selector file absent. Do not interpret the 0.420–0.581% byte scope as elapsed-time savings. A successor must target a different measured component of the readback wait and pass cooled reverse-order foreground controls.
+14. Keep phase timing off for normal play. Add behavior-neutral counters that decompose work already recorded into the current command buffer; do not label its 59.703% share as pure readback-copy cost.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the copied-range barrier reduced nominal synchronization scope by more than 99%, but the only cooled reverse-order pair was slightly slower and had 22.846051% worse p95 frame time.
-- **What it means:** the draft is rejected, its selector is absent, and stable source/runtime remain selected. Approximately 7–8 FPS in the controlled windows is not playable.
-- **Why:** barrier byte coverage and barrier wait duration are not interchangeable. The GPU may still wait for the same dependency even when the ordered range is smaller.
-- **What the next test proves — Unknown:** the next bounded experiment must address another measured contributor to `Finish`/wait time and reproduce a win against a cooled control.
+- **What happened — Proven:** merged phase timing shows that prior submissions and the current command buffer both consume substantial portions of the measured finish wait.
+- **What it means:** the next target is better defined, but no emulator speedup has been demonstrated. The exact merged run's 8.53 median FPS is diagnostic context and not playable.
+- **Why:** the current command buffer is a container for multiple recorded GPU commands, not just the readback copy. Its timing share needs further decomposition before code is changed.
+- **What the next test proves — Unknown:** behavior-neutral per-command or workload-class counters can show what inside the current buffer actually dominates the wait.
