@@ -1,0 +1,78 @@
+Issue 87 / PR 88 — sleep-queue-only bounded-yield comparison
+Date: 2026-08-22 America/Chicago
+
+RR — Really Readable rundown
+
+What happened?
+The exact feature binary ran four valid foreground cannery tests. Threshold 4096 yielded the host
+thread after every 4,096 failed sleep-queue lock attempts; threshold 0 preserved the existing spin
+behavior. All four runs rendered gameplay correctly, registered controller slot 0, opened 48 kHz
+stereo with the guest 8-channel stream downmixed, dumped cache, restored GPU state, and exited 0.
+
+What does it mean?
+Threshold 4096 repeatedly reduced measured spin work and median CPU load, but it did not produce a
+meaningful FPS, playability, or battery-power improvement. The selector/counter mechanism is useful
+as an off-by-default experiment, not as the stable profile.
+
+Why?
+A yield lets another host thread run after a bounded amount of failed lock polling. That removes
+some busy waiting, but lower CPU activity does not automatically make the emulated game finish
+frames faster. Median CPU power changed only -0.630781% in the clean A2-versus-C2 comparison.
+
+What happens next?
+Keep the stable threshold missing/default 0. Any promotion needs a separate multi-scene A/B that
+shows a user-visible performance or battery benefit while preserving correctness.
+
+Exact source and binary
+feature_commit=74754262192567d013154a19bfc1c46d7c379350
+feature_identity=v.0.18.0-114-g74754262
+feature_binary_bytes=374562648
+feature_binary_sha256=3c492639d68f892ee7f921dad5a3715f553fd308aa4d26ba82e5e75d6854013b
+merge_commit=4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b
+merged_stable_binary_bytes=374620432
+merged_stable_binary_sha256=6d926c3354bb997c65a4e9e95c1e539f091585984b7a3ecba5571967ea26a9f9
+
+Four valid final-600 rows
+
+label  run                       threshold  samples  fps_mean   fps_median  ft_median_ms  ft_p95_ms   cpu_median  tail8_spin_avg   tail8_yield_avg
+C1     20260822-020209-fork      0          1494     14.083868  8.666090    115.392000    135.875000  70.066500   62478891.125     0
+A1     20260822-020520-fork      4096       1778     10.081976  10.000700   99.992750     116.301000  43.736300   5750472.750      1272.125
+C2     20260822-020919-fork      0          1792     9.821149   9.994005    100.060000    116.607000  47.474700   34577400.375     0
+A2     20260822-021430-fork      4096       1867     9.963577   9.999345    100.007000    116.547000  43.401000   4316554.500      951.000
+
+Clean comparisons against C2
+
+comparison  fps_median  ft_median    cpu_median   spin_iterations  cpu_power_median
+A1_vs_C2   +0.066990%  -0.067210%  -7.874510%   -83.369274%      not promoted
+A2_vs_C2   +0.053432%  -0.052968%  -8.580781%   -87.516255%      -0.630781%
+
+C1 treatment
+C1 is a valid correctly rendered run, but its 8.666090 median FPS and 70.066500% median CPU load
+make it an outlier relative to C2. It remains in the evidence and is not used to claim speed.
+
+Excluded run
+20260822-015114-fork is not foreground proof. The agent-launched run left Steam/the library in
+front; its black/library screenshots are excluded. Source/build identity was repaired before the
+four valid runs.
+
+Merged stable smoke
+run=20260822-022635-fork
+binary_identity=v.0.18.0-115-g4bea1e30
+samples=721
+fps_median=10.01
+frame_time_median_ms=99.86
+threshold_source=default0
+spinlock_statistics_source=default0
+correct_rendering=1
+controller_slot0=1
+audio_48khz_stereo=1
+exit_status=0
+
+Postmerge diagnostic rebuild
+The diagnostic worktree rebuilt merge 4bea1e30 as 374562648 bytes with SHA-256
+804e7ccdbf9cbf3137ee3f102e803c6949c009edb0dc606ef2a8b76f5853fc3f. It had no separate
+foreground run and is not presented as one.
+
+Decision
+ACCEPT the off-by-default selector and yield counter as measured diagnostic/efficiency machinery.
+KEEP the stable threshold missing/default 0. Do not claim an FPS, playability, or battery win.

@@ -57,6 +57,8 @@
 - [Completed post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84)
 - [Completed spin-lock attribution #85](https://github.com/deucebucket/shadPS4/issues/85)
 - [Merged spin-lock counters PR #86](https://github.com/deucebucket/shadPS4/pull/86)
+- [Completed bounded-yield result #87](https://github.com/deucebucket/shadPS4/issues/87)
+- [Merged bounded-yield PR #88](https://github.com/deucebucket/shadPS4/pull/88)
 
 ## Fork
 

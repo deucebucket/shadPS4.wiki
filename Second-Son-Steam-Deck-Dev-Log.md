@@ -6,7 +6,7 @@ Last updated: **2026-08-22**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Corrective PR #82 makes the bounded `budget256` early-submit profile independent from phase-timing diagnostics, while merged PR #86 adds off-by-default lock-class attribution.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Corrective PR #82 makes the bounded `budget256` early-submit profile independent from phase-timing diagnostics; PR #86 adds off-by-default lock-class attribution; PR #88 retains an off-by-default sleep-queue yield selector.
 
 The game is still **not playable**. Issues #79/#81 are closed completed and PRs #80/#82 are merged. Corrected phase-off C-A-A-C evidence improved two-run average settled median FPS from 8.569275 to 10.012475 (+16.841565%). This is a stationary-cannery improvement around 10 FPS—not 30 FPS or whole-game proof.
 
@@ -17,7 +17,7 @@ Testing policy: game runs stay in foreground Gamescope, with timestamped screens
 - **What happened — Proven:** after every 256 successfully emitted guest draw/dispatch operations, the candidate submits accumulated Vulkan work without waiting. PR #82 moved that work tracking outside phase timing, then two phase-off pairs repeated the win.
 - **What it means:** the stable profile can now use `budget256` while phase timing and envelope diagnostics stay off. Exact candidate accounting equals early-submit count × 256 operations.
 - **Why:** an **early submit** sends a smaller GPU batch sooner, so a later precise readback inherits less unsubmitted backlog while retaining its normal synchronization and writeback path.
-- **What the next test proves — Unknown:** a sleep-queue-only bounded-wait A/B must reduce its measured contention without regressing foreground pacing; moving-camera, traversal, combat, and longer-session tests must still establish whether the selected profile generalizes.
+- **What the next test proves — Unknown:** a multi-scene A/B must show a practical speed or battery benefit before any nonzero sleep-queue yield threshold is selected; moving-camera, traversal, combat, and longer-session tests must still establish whether the early-submit profile generalizes.
 
 ## Known-good baseline — 2026-08-20
 
@@ -3027,6 +3027,86 @@ Decision: **merge and retain the off-by-default attribution diagnostic, keep its
 
 Completion snapshot: issue #85 closed completed; PR #86 merged; topic pruned locally and remotely; both source worktrees clean at `a10baafb`; statistics default `0`; no emulator running.
 
+## Sleep-queue bounded yield cuts spin work, not frame time — issue #87 / PR #88 — 2026-08-22
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** threshold 4096 yielded the host thread after every 4,096 failed sleep-queue lock attempts. In the clean comparisons, measured spin iterations fell 83.369274% and 87.516255%, and median CPU load fell 7.874510% and 8.580781%.
+- **What it means:** the narrow mechanism works as designed and wastes less CPU time, but it did not make the stationary scene meaningfully faster. Median FPS changed only +0.066990% and +0.053432%.
+- **Why:** **yielding** gives another host thread a turn after bounded failed lock polling. That can reduce busy waiting, but saved CPU activity is only useful to the player if it improves frame completion or power use; neither was shown here.
+- **What the next test proves — Unknown:** a separate multi-scene A/B must demonstrate a repeatable FPS, playability, or battery benefit before a nonzero threshold is promoted.
+
+[Issue #87](https://github.com/deucebucket/shadPS4/issues/87) is closed completed with an [RR result record](https://github.com/deucebucket/shadPS4/issues/87#issuecomment-5378995102). [PR #88](https://github.com/deucebucket/shadPS4/pull/88) passed [self-review](https://github.com/deucebucket/shadPS4/pull/88#pullrequestreview-4999484999) and merged at [`4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b`](https://github.com/deucebucket/shadPS4/commit/4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b).
+
+- Source/topic commit: `74754262192567d013154a19bfc1c46d7c379350`
+- Exact tested feature binary: 374,562,648 bytes; SHA-256 `3c492639d68f892ee7f921dad5a3715f553fd308aa4d26ba82e5e75d6854013b`; embedded `v.0.18.0-114-g74754262`
+- Exact merged stable binary: 374,620,432 bytes; SHA-256 `6d926c3354bb997c65a4e9e95c1e539f091585984b7a3ecba5571967ea26a9f9`; embedded `v.0.18.0-115-g4bea1e30`
+- Postmerge diagnostic rebuild: 374,562,648 bytes; SHA-256 `804e7ccdbf9cbf3137ee3f102e803c6949c009edb0dc606ef2a8b76f5853fc3f`; no separate foreground run
+
+The selector accepts a bounded threshold for the sleep queue only. Threshold `0` enters the existing lock path. Yielding occurs only after a failed acquire, never while the thread owns the lock; lock acquire/release semantics remain unchanged.
+
+### Excluded launch and identity repair
+
+Run `20260822-015114-fork` is excluded. The agent-launched attempt left Steam/the library in front, so its black/library screenshots are not foreground gameplay proof and are not published. Exact source/build identity was repaired before the four valid runs.
+
+### Four valid foreground runs
+
+All four used exact tested feature binary `74754262` in Steam/Gamescope and reached correctly rendered cannery gameplay with controller slot 0, the 48 kHz guest 8-channel stream forced to stereo, cache closure, and exit `0`.
+
+| Label | Run | Threshold | Samples | Final-600 mean FPS | Median FPS | Median frame time | p95 frame time | Median CPU | Tail-eight average spins | Average yields |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| C1 | `20260822-020209-fork` | 0 | 1,494 | 14.083868 | 8.666090 | 115.392000 ms | 135.875000 ms | 70.066500% | 62,478,891.125 | 0 |
+| A1 | `20260822-020520-fork` | 4,096 | 1,778 | 10.081976 | 10.000700 | 99.992750 ms | 116.301000 ms | 43.736300% | 5,750,472.750 | 1,272.125 |
+| C2 | `20260822-020919-fork` | 0 | 1,792 | 9.821149 | 9.994005 | 100.060000 ms | 116.607000 ms | 47.474700% | 34,577,400.375 | 0 |
+| A2 | `20260822-021430-fork` | 4,096 | 1,867 | 9.963577 | 9.999345 | 100.007000 ms | 116.547000 ms | 43.401000% | 4,316,554.500 | 951.000 |
+
+C1 is valid and retained, but its 8.666090 median FPS and 70.066500% median CPU load make it an outlier relative to C2. It is not used to claim speed.
+
+| Clean comparison | Median FPS | Median frame time | Median CPU load | Spin iterations |
+|---|---:|---:|---:|---:|
+| A1 versus C2 | +0.066990% | −0.067210% | −7.874510% | −83.369274% |
+| A2 versus C2 | +0.053432% | −0.052968% | −8.580781% | −87.516255% |
+
+A2 versus C2 changed median CPU power by only −0.630781%. That is not enough to claim a battery-life improvement. The result is lower measured spin work and CPU load with no measured FPS regression—not a speed, playability, or power win.
+
+### Exact merged stable foreground smoke
+
+![Exact merged stable foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged.png)
+
+Run `20260822-022635-fork` used the exact merged stable binary with spin-lock statistics and yield threshold both missing/default `0`. It reached correct foreground gameplay, registered controller/audio, and exited `0`. Its 721 MangoHud samples measured 10.01 median FPS and 99.86 ms median frame time. This is exact merged correctness proof, not a performance comparison.
+
+### Selected comparison screenshots
+
+| Run | Screenshot | Size | SHA-256 |
+|---|---|---:|---|
+| C2 | [Threshold-0 control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-c2.png) | 2,134,884 bytes | `929122fb8f93e5ba3a913287153951601d17a046206e9dbf50683607e5231cac` |
+| A2 | [Threshold-4096 candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-a2.png) | 2,130,743 bytes | `7df5cf0437a594796914b6b866f3ca76cb2fb981c08f398b46cb59e87c12480f` |
+| Merged stable | [Threshold-0 smoke](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged.png) | 2,136,774 bytes | `fd6fad468ab6df71565c9f219e54a74ece72993a5701ad44c8b7fe14fbe4a36c` |
+
+All three inspected screenshots show Delsin, the correctly lit cannery, complete geometry, tutorial prompt, objective, and a visible 10 FPS overlay. They prove scene reachability and rendering, not an FPS gain.
+
+### Published evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Compact four-run comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-comparison.txt) | 3,864 bytes | `d47d3476ca6f67afe1b5958cef40917d61d50358ef15e73a5b7465f01841333d` |
+| [C2 screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-c2.png) | 2,134,884 bytes | `929122fb8f93e5ba3a913287153951601d17a046206e9dbf50683607e5231cac` |
+| [A2 screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-a2.png) | 2,130,743 bytes | `7df5cf0437a594796914b6b866f3ca76cb2fb981c08f398b46cb59e87c12480f` |
+| [Merged stable screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged.png) | 2,136,774 bytes | `fd6fad468ab6df71565c9f219e54a74ece72993a5701ad44c8b7fe14fbe4a36c` |
+| [C2 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-c2-performance.txt) | 1,066 bytes | `3125d253432fd00d0d83665671ebb4a5f14bd9a32ef75bab4c847798e7128b06` |
+| [A2 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-a2-performance.txt) | 1,066 bytes | `70dcb590b25f86463190163fd766d6511bff43881ef2f51df63e0a27c9f1c1a7` |
+| [Merged performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged-performance.txt) | 1,063 bytes | `4a5210b4a09a985e47d8dd38ce17c725d2ab15e9de09af75da0eb2067c658cb9` |
+| [C2 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-c2-system.txt) | 6,123 bytes | `cc023e4a3a7275efaf672da4d9fda930526b5325a573ca4546c05e64bc15e7f1` |
+| [A2 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-a2-system.txt) | 6,126 bytes | `bc764386795b15eff641c68328fce2af61b82b935dee95985b66ee1c5eb90756` |
+| [Merged system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged-system.txt) | 5,964 bytes | `7e9429997255eb738990246fd2d0ad8b796488cadbdbaf0a40b980db87864e0f` |
+| [C2 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-c2-console.log.gz) | 39,825 bytes | `48db8a07b2fb43c1bbb8c45aa0a1296e7fb7c26170d01f82e2a389b01a801995` |
+| [A2 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-a2-console.log.gz) | 45,784 bytes | `379ad48bd115e89e8b0962107cf2a0746562ff487fe6a7a65ab5d2ea6bb3d429` |
+| [Merged compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-sleepq-yield-merged-console.log.gz) | 20,316 bytes | `283f4fd679642f97758adf32232d5f2610d98b70d4bdf5c632ad61faec5d0010` |
+
+Decision: **merge the off-by-default selector/counter mechanism, keep the stable threshold at missing/default `0`, and make no FPS, playability, or battery claim.**
+
+Completion snapshot: issue #87 closed completed; PR #88 merged; remote topic pruned; stable source worktree and diagnostic build worktree clean at `4bea1e30`; statistics and threshold default `0`; no emulator running.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -3094,6 +3174,7 @@ Completion snapshot: issue #85 closed completed; PR #86 merged; topic pruned loc
 - [Issue #83](https://github.com/deucebucket/shadPS4/issues/83) closed not planned after exact merged-source calibration found both adjacent budgets slightly worse than 256: 128 changed mean/median FPS by −1.116677%/−0.068390%, while 512 changed them by −1.431554%/−0.079872%. No source branch, commit, or PR was created.
 - [Issue #84](https://github.com/deucebucket/shadPS4/issues/84) closed completed after a source-free post-readback CPU profile found `Common::SpinLock::lock` at 27.19% of sampled user cycles. Caller stacks did not identify the owning lock class, so the next gate is attribution rather than a global replacement.
 - [Issue #85](https://github.com/deucebucket/shadPS4/issues/85) closed completed and [PR #86](https://github.com/deucebucket/shadPS4/pull/86) merged off-by-default class counters at `a10baafbc01516734150e38d4e71aa07bc07cdd0`; the accepted pair attributed measured spinning to the sleep queue with effectively unchanged settled median performance.
+- [Issue #87](https://github.com/deucebucket/shadPS4/issues/87) closed completed and [PR #88](https://github.com/deucebucket/shadPS4/pull/88) merged the off-by-default sleep-queue yield selector at `4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b`; spin work and CPU load fell, but no FPS or battery win was measured.
 
 ## Current work map
 
@@ -3173,6 +3254,8 @@ Completion snapshot: issue #85 closed completed; PR #86 merged; topic pruned loc
 | [Post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84) | Closed; completed | Hot common spin-lock function proved; owning lock class remains unknown |
 | [Spin-lock class attribution #85](https://github.com/deucebucket/shadPS4/issues/85) | Closed; completed | Sleep queue owns measured spin storm; supports a class-only next gate |
 | [Spin-lock class counters PR #86](https://github.com/deucebucket/shadPS4/pull/86) | Merged | Off-by-default bounded counters; no lock behavior or performance claim |
+| [Sleep-queue bounded yield #87](https://github.com/deucebucket/shadPS4/issues/87) | Closed; completed | Large spin/CPU reduction with no FPS, playability, or battery win |
+| [Sleep-queue yield selector PR #88](https://github.com/deucebucket/shadPS4/pull/88) | Merged | Off-by-default threshold and yield counter; stable selection remains `0` |
 
 ### RR — Really Readable rundown
 
@@ -3211,7 +3294,7 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 15. Keep GPU timestamps off for normal play. Do not optimize the barrier/copy as though it explains the current-buffer wait; first separate earlier recorded GPU work from host wait/wake overhead with behavior-neutral evidence.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding submit/wait boundaries; separate driver/timeline work from host schedule/sleep/wake latency.
 17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering, input, audio, shutdown, and repeated pacing gains before calling it a whole-game or playable result.
-18. Keep spin-lock class statistics default `0`. Test a bounded wait only on the sleep queue, with matched foreground controls; require lower measured contention and preserved or improved FPS/frame time. Do not change `Common::SpinLock` globally.
+18. Keep spin-lock class statistics and the sleep-queue yield threshold default `0`. Do not promote threshold 4096 from lower spin/CPU counters alone; require a separate multi-scene A/B with a user-visible FPS, playability, or battery benefit.
 
 ## How to reproduce benchmarks
 
