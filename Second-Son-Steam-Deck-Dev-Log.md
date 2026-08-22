@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The first selective host-visible BufferCache prototype reached correct foreground gameplay, but its selected 5,104 KiB buffer directly covered only 0.514% of candidate readback bytes and did not improve pacing.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. Merged per-buffer readback counters now identify two 21,053,440-byte allocations that together account for 96.022646% of downloaded bytes in the selected tail, without changing readback behavior.
 
-The game is still **not playable**. Issue #65 is closed not planned and draft PR #66 is closed unmerged. C-A-A-C averages changed median FPS by +0.157% and frame time by −0.157%—noise—while finish and wall time worsened. The selector is restored to `off` and accepted source to `0ab0da55`.
+The game is still **not playable**. Issue #67 is closed completed and PR #68 is merged at `66b91bb1`. The 10.00-FPS median and 9-FPS HUD are diagnostic context only; startup inflated the 25.06 whole-run mean, and no speedup is claimed.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the 512 KiB guard refused the 5,104 KiB target allocation; an explicit 8 MiB cap selected it. All four foreground legs remained correct and exited 0, but the two-run candidate average was effectively identical to control.
-- **What it means:** the mechanism functioned, yet this buffer is too small a contributor to matter. PR #66 closed without merging and the external selector returned to `off`.
-- **Why:** only 596,928 direct bytes per candidate tail-eight average were served—0.514% of 116,197,824 reported downloaded bytes. The synthetic win cannot move frame pacing when almost all live traffic stays on the old path.
-- **What the next test proves — Unknown:** behavior-neutral counters must identify which buffers contribute meaningful eligible calls and bytes before a multi-buffer candidate is chosen.
+- **What happened — Proven:** the exact merged foreground run recorded 1,024 tail-eight requests, 137,825,088 downloaded bytes, and zero drops in a fixed 48-slot table. Two approximately 21 MiB buffers supplied 96.022646% of the bytes.
+- **What it means:** the next runtime work can begin with one high-byte buffer at a time instead of selecting by guesswork.
+- **Why:** the counter groups reads, writes, copies, bytes, and observed finish time by cached allocation. The large 256 MiB allocation's high finish share is queue association, not proof that it caused the wait.
+- **What the next test proves — Unknown:** separate disabled selectors for each high-byte buffer can test whether broad traffic coverage transfers the synthetic advantage into correct foreground gameplay.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2190,6 +2190,75 @@ Candidate direct activity averaged 114.5 calls and 596,928 bytes across its fina
 
 Decision: **do not select more buffers blindly. Add behavior-neutral per-buffer contribution counters, rank real traffic, and only then design another bounded prototype.**
 
+## Per-buffer readback contributions measured — issue #67 / merged PR #68 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the exact merged build grouped precise-readback activity by cached buffer in a fixed 48-slot table. The final eight intervals recorded 1,024 requests and 137,825,088 downloaded bytes with zero table drops.
+- **What it means:** two roughly 21 MiB buffers are strong one-at-a-time candidates because together they account for 96.022646% of measured bytes. The counters provide coverage evidence without changing memory placement or readback behavior.
+- **Why:** **byte contribution** says how much traffic belongs to a buffer. **Observed Finish time** says which request was active when the sequential queue wait completed; earlier queued GPU work may be responsible, so the time is association rather than causal attribution.
+- **What the next test proves — Unknown:** separate disabled-by-default A/B tests can determine whether converting either high-byte buffer reduces real readback cost and improves foreground pacing without harming rendering.
+
+### Merge and diagnostic scope
+
+- [Issue #67](https://github.com/deucebucket/shadPS4/issues/67): closed completed; [exact result comment](https://github.com/deucebucket/shadPS4/issues/67#issuecomment-5377055153)
+- [PR #68](https://github.com/deucebucket/shadPS4/pull/68): merged into `deck-second-son` at [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c)
+- Exact foreground binary: 374,401,912 bytes; SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`
+- Diagnostic behavior: fixed-size contribution table used only when existing precise-readback statistics are enabled; zero drops observed
+- Runtime semantics: no memory placement, copy range, barrier, tracker transition, wait, or statistics-off behavior changed
+
+### Exact foreground proof
+
+Run `20260821-202121-fork` reached visible Delsin gameplay in the correctly lit Fish Cannery and exited `0` with cache closure. Controller slot 0 registered, gyro and accelerometer initialized at 250 Hz, the main device opened at 48 kHz with the PS4-accurate 8-channel-to-stereo downmix, and the pad-speaker output also opened. The GPU profile transitioned `auto` → `high` for the run → verified `auto` restoration.
+
+![Exact merged per-buffer counters, clean foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-clean.png)
+
+![Exact merged per-buffer counters, foreground HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-hud.png)
+
+MangoHud recorded 879 samples with a 10.00 FPS median and 100.00 ms median frame time; the captured HUD shows 9 FPS. The 25.06 whole-run mean is invalid as a performance claim because launch/startup values reached 165.56 FPS. This run proves diagnostic correctness and gameplay reachability—not an FPS gain or playability.
+
+### Tail-eight contribution result
+
+| Measure | Result |
+|---|---:|
+| Requests | 1,024 |
+| Writes / reads | 682 / 342 |
+| Downloaded bytes | 137,825,088 |
+| Observed Finish time | 2,913.509 ms |
+| Interval wall time | 12,508.228 ms |
+| Contribution-table capacity | 48 slots |
+| Table drops | 0 |
+
+| Buffer | Allocation size | Downloaded bytes | Byte share | Associated Finish | Finish share |
+|---|---:|---:|---:|---:|---:|
+| `0x26ed58000` | 21,053,440 | 66,182,336 | — | 432.146 ms | — |
+| `0x26cf58000` | 21,053,440 | 66,160,960 | — | 460.159 ms | — |
+| **Two-buffer combined** | — | **132,343,296** | **96.022646%** | **892.305 ms** | **30.626471%** |
+| `0x248000000` | 268,451,840 | 109,440 | **0.079405%** | 1,666.273 ms | **57.191277%** |
+
+The 256 MiB allocation is not automatically responsible for 57% of the wait. `Finish` is observed on a sequential queue: the request associated with that buffer may be waiting for earlier work submitted by other buffers. Its large timing share is a reason to instrument ordering, not a reason to optimize that allocation first.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Clean foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-clean.png) | 3,189,484 bytes | `2b6dceb614d5f55d828f249e9d3fc13f9c5f4dcd1814e8bf95100745a8d88918` |
+| [Foreground HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-hud.png) | 1,467,553 bytes | `eb587e598147930233b33f7352c7bac35d2a03e524c618755dfb26336549b68a` |
+| [MangoHud performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-performance-summary.txt) | 1,065 bytes | `6f5780ffb2c3c2909c7c60a7d1a2148734290b26db860959388f178f0b7b275b` |
+| [System and exact-binary record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-system.txt) | 5,644 bytes | `36c390ef43e4876d19a062ba9d2fbde9dfc2651bcedea8f418ea0e7a0112bcfd` |
+| [Compressed console and counter evidence](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-console.log.gz) | 18,856 bytes | `457b0dc9724f2775b9091d27d707bb840987ee708de7f8b895e75aeba4072147` |
+| [Compact tail-eight contribution summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-buffer-contributions-tail8.txt) | 1,623 bytes | `a6fb79093329d81e38f1f2fbec9151d22cee001908b1dbe8f341ba5f73dcc9d4` |
+
+### Decision and completion snapshot
+
+- Measurement: **complete and merged**; behavior-neutral counters are available behind existing statistics.
+- Exact source/runtime: both source worktrees clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`; stable runtime held the exact foreground-tested binary above.
+- Run completion: exit `0`, cache closure, GPU restored to `auto`, no emulator left running.
+- Rejected selector: host-visible address profile remains `off`.
+- Performance interpretation: no FPS or playability claim.
+
+Decision: **begin one-buffer-at-a-time experiments with the two high-byte 21 MiB allocations. Treat finish-time rankings as association until queue ordering proves causation.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2241,6 +2310,7 @@ Decision: **do not select more buffers blindly. Add behavior-neutral per-buffer 
 - [Issue #61](https://github.com/deucebucket/shadPS4/issues/61) closed completed and [PR #62](https://github.com/deucebucket/shadPS4/pull/62) merged the standalone external-host-memory probe at `96632f689138dad3684e0012c2397df0bc6055ae`; 700/700 checks passed in each direction, but the compatible type is cached system memory rather than device-local memory.
 - [Issue #63](https://github.com/deucebucket/shadPS4/issues/63) closed completed and [PR #64](https://github.com/deucebucket/shadPS4/pull/64) merged the balanced standalone external-host benchmark at `0ab0da5557ab05c08aa1698e1570fbc9ef63df74`; ten replicates favored direct import at every size without a median GPU-fill regression.
 - [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) closed not planned and draft [PR #66](https://github.com/deucebucket/shadPS4/pull/66) closed unmerged after the one-buffer host-visible runtime path covered only 0.514% of candidate bytes, changed pacing by +0.157% noise, and worsened readback finish time.
+- [Issue #67](https://github.com/deucebucket/shadPS4/issues/67) closed completed and [PR #68](https://github.com/deucebucket/shadPS4/pull/68) merged behavior-neutral per-buffer contribution counters at `66b91bb1f97a903987902b0a788f98830beb1c2c`; the exact foreground run recorded zero table drops and showed that two 21,053,440-byte buffers accounted for 96.022646% of tail-eight downloaded bytes.
 
 ## Current work map
 
@@ -2300,6 +2370,8 @@ Decision: **do not select more buffers blindly. Add behavior-neutral per-buffer 
 | [External-host benchmark PR #64](https://github.com/deucebucket/shadPS4/pull/64) | Merged | Reproducible standalone method; only an opt-in prototype is cleared |
 | [Selective host-visible runtime #65](https://github.com/deucebucket/shadPS4/issues/65) | Closed; not planned | One buffer covered too little traffic; no measurable gameplay benefit |
 | [Host-visible runtime draft PR #66](https://github.com/deucebucket/shadPS4/pull/66) | Closed; unmerged | Correct foreground prototype rejected; selector restored off |
+| [Per-buffer contribution issue #67](https://github.com/deucebucket/shadPS4/issues/67) | Closed; completed | Forty-eight-slot foreground accounting identified the two buffers that dominate downloaded bytes |
+| [Per-buffer contribution PR #68](https://github.com/deucebucket/shadPS4/pull/68) | Merged | Behavior-neutral counters behind existing statistics; exact merged foreground proof |
 
 ### RR — Really Readable rundown
 
@@ -2316,10 +2388,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the first host-visible runtime prototype was visually correct but optimized only 0.514% of reported candidate bytes and produced no measurable pacing win.
-- **What it means:** the candidate is removed, the selector is off, and accepted source remains at the standalone benchmark merge. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** the isolated benchmark advantage cannot transfer when the chosen live buffer accounts for too little of the workload; finish and interval wall totals were actually worse.
-- **What the next test proves — Unknown:** behavior-neutral counters must first reveal which buffers dominate eligible traffic before another bounded prototype is designed.
+- **What happened — Proven:** merged contribution counters found that two 21 MiB buffers generated 96.022646% of tail-eight downloaded bytes, with zero counter-table drops.
+- **What it means:** the previous low-coverage guess has been replaced by two measured targets. Performance remains approximately 9–10 FPS and is not playable.
+- **Why:** a buffer's byte contribution tells us where transfer volume is concentrated. Its associated finish time is not yet causal because a sequential queue can charge a request for earlier work.
+- **What the next test proves — Unknown:** testing each high-byte buffer alone against an exact control will show whether either target can turn the standalone host-memory advantage into a foreground pacing benefit.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2332,7 +2404,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 9. Keep `readback-scoped-barrier.txt=0`. Do not revive PR #56 without evidence explaining the retained timeline wait and a repeated foreground win in both candidate legs.
 10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
 11. Keep upstream fetch-only and route reviewed syncs through `deucebucket/shadPS4`. Source is currently zero commits behind; future ancestry changes need the same build and foreground correctness gate, separate from performance claims.
-12. Keep `host-visible-buffer-address.txt=off` and `host-visible-buffer-max-kb.txt=512`. Before any multi-buffer host-visible prototype, merge behavior-neutral per-buffer contribution counters and rank real eligible calls/bytes. Require a bounded selection plus foreground correctness, readback timing, and matched FPS/frame-time evidence.
+12. Keep `host-visible-buffer-address.txt=off` and `host-visible-buffer-max-kb.txt=512`. Test `0x26ed58000` and `0x26cf58000` one at a time behind a new disabled selector, with an exact control, foreground correctness, readback timing, and matched FPS/frame-time evidence. Treat the 256 MiB allocation's large associated finish time as non-causal until queue ordering is separately proved.
 
 ## How to reproduce benchmarks
 

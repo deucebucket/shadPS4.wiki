@@ -1,0 +1,39 @@
+inFAMOUS Second Son per-buffer precise-readback contribution summary
+Date: 2026-08-21
+Repository: deucebucket/shadPS4
+Issue: https://github.com/deucebucket/shadPS4/issues/67
+PR: https://github.com/deucebucket/shadPS4/pull/68
+Merge: 66b91bb1f97a903987902b0a788f98830beb1c2c
+Run: 20260821-202121-fork
+
+Exact binary
+size=374401912
+sha256=9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e
+
+Final eight complete intervals
+requests=1024
+writes=682
+reads=342
+downloaded_bytes=137825088
+finish_total_ms=2913.509
+wall_total_ms=12508.228
+buffer_table_slots=48
+buffer_table_drops=0
+
+High-byte buffers
+address=0x26ed58000 allocation_bytes=21053440 downloaded_bytes=66182336 finish_ms=432.146
+address=0x26cf58000 allocation_bytes=21053440 downloaded_bytes=66160960 finish_ms=460.159
+combined_downloaded_bytes=132343296
+combined_downloaded_share_pct=96.022646
+combined_finish_ms=892.305
+combined_finish_share_pct=30.626471
+
+High-associated-finish allocation
+address=0x248000000 allocation_bytes=268451840 downloaded_bytes=109440 downloaded_share_pct=0.079405 finish_ms=1666.273 finish_share_pct=57.191277
+
+Interpretation
+- The two roughly 21 MiB buffers dominate measured downloaded bytes.
+- The roughly 256 MiB allocation has very low byte contribution but high observed Finish association.
+- Finish time is queue association, not causal attribution: sequential scheduling can charge waiting for earlier queued work to the buffer whose request calls Finish.
+- The instrumentation had zero table drops and changed no readback behavior.
+- This run is diagnostic evidence only; it does not prove an FPS gain or playability.
