@@ -14,12 +14,14 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 The 1,318,934-byte screenshot has SHA-256 `2f351c4cf5ece98713f5d20dc8958dc8613d866e37d9b5a596a67f210234274f`. It proves the exact merged binary and normal profile file reached correctly lit cannery gameplay with Delsin, objective, controller prompt, and a visible 10 FPS overlay.
 
+The first post-readback CPU profile is now complete in [issue #84](https://github.com/deucebucket/shadPS4/issues/84). `Common::SpinLock::lock` accounted for 27.19% of sampled user cycles, but the caller stacks did not identify which lock class owned those samples. The next diagnostic must attribute contention per lock class; this result does not justify a global lock replacement or claim a speedup.
+
 ### RR — Really Readable rundown
 
 - **What happened — Proven:** the runtime now submits a Vulkan command buffer after every 256 successfully emitted guest draw/dispatch operations, without waiting. The usual precise-readback finish, copy, writeback, and dirty tracking remain intact.
 - **What it means:** readback no longer inherits one very large batch of earlier GPU work. With diagnostics disabled, two matched pairs repeated a roughly 16.8% settled median-FPS improvement.
 - **Why:** an **early submit** hands accumulated GPU work to the driver sooner but does not block the CPU. The later readback waits on smaller submitted chunks instead of first carrying the whole backlog in its current command buffer.
-- **What the next test proves — Unknown:** moving-camera, traversal, combat, and longer-session coverage must show whether the improvement survives beyond this stationary cannery scene.
+- **What the next test proves — Unknown:** per-lock-class attribution must identify which specific spin lock is hot before testing a bounded wait strategy; broader gameplay must still show whether the current profile survives beyond this stationary cannery scene.
 
 ## Current safe source and runtime selection
 
@@ -77,6 +79,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed bounded early-submit issue #79](https://github.com/deucebucket/shadPS4/issues/79) / [merged PR #80](https://github.com/deucebucket/shadPS4/pull/80) — diagnostic-on A/B remains valid; initial normal-profile selection claim corrected by #81/#82
 - [Completed independent-budget issue #81](https://github.com/deucebucket/shadPS4/issues/81) / [merged corrective PR #82](https://github.com/deucebucket/shadPS4/pull/82) — phase-off C-A-A-C repeated about +16.8% settled median FPS; `budget256` now selected safely
 - [Closed early-submit calibration #83](https://github.com/deucebucket/shadPS4/issues/83) — 128 and 512 operations were both slightly worse than 256; no source change or PR
+- [Completed post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84) — spin-lock symbol is hot, but its owning lock class remains unknown; diagnostic only
 
 ## Snapshot
 
@@ -120,6 +123,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Bounded early submits | PR #80 diagnostic-on A/B valid; profile-selection conclusion superseded because tracking depended on phase timing | [Issue #79 correction](https://github.com/deucebucket/shadPS4/issues/79#issuecomment-5378260563) / [PR #80](https://github.com/deucebucket/shadPS4/pull/80) |
 | Independent `budget256` | Corrected phase-off two-pair average: median FPS +16.841565%, frame time −14.414302%; exact merged proof around 10 FPS | [Issue #81](https://github.com/deucebucket/shadPS4/issues/81) / [PR #82](https://github.com/deucebucket/shadPS4/pull/82) |
 | Work-budget calibration | Keep 256: 128 changed median FPS −0.068390% and 512 changed it −0.079872%; no adjacent-budget win | [Issue #83 result](https://github.com/deucebucket/shadPS4/issues/83#issuecomment-5378297262) |
+| Post-readback CPU profile | 4,889 samples, zero lost; `Common::SpinLock::lock` 27.19%, but caller stacks do not identify the owning lock class | [Issue #84 correction](https://github.com/deucebucket/shadPS4/issues/84#issuecomment-5378333938) |
 
 ## Next gates
 
@@ -140,6 +144,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 15. Keep GPU timestamps off for normal play. The measured barrier-and-copy span is only about 0.9–1.1% of current-buffer wait; next separate earlier recorded GPU commands from host wait/wake overhead rather than optimizing the copy in isolation.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding a new submit or wait; separate driver/timeline handling from host scheduling and wake latency.
 17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering/input/audio/exit and repeated pacing gains before describing it as whole-game or playable.
+18. Add off-by-default per-lock-class contention attribution before changing lock behavior. Do not use the 27.19% shared lock-function sample as evidence for a global spin-lock replacement.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 

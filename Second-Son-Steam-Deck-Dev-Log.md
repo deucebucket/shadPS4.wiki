@@ -17,7 +17,7 @@ Testing policy: game runs stay in foreground Gamescope, with timestamped screens
 - **What happened — Proven:** after every 256 successfully emitted guest draw/dispatch operations, the candidate submits accumulated Vulkan work without waiting. PR #82 moved that work tracking outside phase timing, then two phase-off pairs repeated the win.
 - **What it means:** the stable profile can now use `budget256` while phase timing and envelope diagnostics stay off. Exact candidate accounting equals early-submit count × 256 operations.
 - **Why:** an **early submit** sends a smaller GPU batch sooner, so a later precise readback inherits less unsubmitted backlog while retaining its normal synchronization and writeback path.
-- **What the next test proves — Unknown:** moving-camera, traversal, combat, and longer-session tests must establish whether the result generalizes beyond the stationary fish cannery.
+- **What the next test proves — Unknown:** per-lock-class attribution must identify the specific hot spin lock before any bounded-wait experiment; moving-camera, traversal, combat, and longer-session tests must still establish whether the selected profile generalizes.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2887,6 +2887,76 @@ Both new screenshots show the same correctly lit cannery, Delsin, complete geome
 
 Decision: **retain `budget256`; do not promote 128 or 512, and do not describe this negative calibration as another speedup.**
 
+## Post-readback CPU profile finds an unattributed hot lock — issue #84 — 2026-08-22
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** with accepted `budget256` and diagnostics off, a bounded CPU profile split sampled user cycles mainly among `shadPS4:GpuComm` (30.80%), `Game:Main` (30.57%), and five job workers together (35.51%). `Common::SpinLock::lock` was the hottest named host symbol at 27.19%.
+- **What it means:** a **spin lock** makes a thread repeatedly check a shared lock instead of sleeping. The profile proves that this common lock function is hot, but it does not prove which particular lock object or subsystem caused each sample.
+- **Why:** the captured caller stacks do not reliably distinguish the few `SpinLock` users. Replacing every spin lock would therefore mix known hot contention with unproven lock sites and could recreate earlier pacing regressions.
+- **What the next test proves — Unknown:** off-by-default per-lock-class attribution must separate page tracking, region tracking, slab allocation, and sleep-queue ownership before any bounded-wait experiment.
+
+[Issue #84](https://github.com/deucebucket/shadPS4/issues/84) is closed completed with no source change, branch, or PR. The [first result comment](https://github.com/deucebucket/shadPS4/issues/84#issuecomment-5378332945) transcribed the compact report hash incorrectly; the immediate [correction](https://github.com/deucebucket/shadPS4/issues/84#issuecomment-5378333938) gives the verified 4,735-byte report hash used below. The measurements and verdict did not change.
+
+### Exact run and foreground proof
+
+- Accepted source: `71cac5517b16a47225d6334ac12df1ea25aff36a`
+- Binary: 374,553,592 bytes; SHA-256 `b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92`
+- Run: `20260822-005534-fork`
+- Profile: work budget `256`; phase timing `0`; command envelope `0`
+- Correctness: correctly lit foreground cannery, Delsin and complete geometry visible, controller slot 0, 48 kHz stereo, cache dump, exit `0`
+
+![Post-readback profile foreground proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-post-readback-profile.png)
+
+The 1,305,989-byte screenshot has SHA-256 `8c5f465ba6fdc2de586dddd9afea556fc3e0e718721347b0edcef311a18a2a1e`. Its overlay shows the correct scene around 10 FPS. It proves reachability and visual correctness, not a profiler-induced speedup.
+
+The final 600 MangoHud samples were taken after the bounded profiler ended:
+
+| Metric | Result |
+|---|---:|
+| Mean FPS | 10.195402 |
+| Median FPS | 10.003150 |
+| Median frame time | 99.968650 ms |
+| p95 frame time | 105.876850 ms |
+
+The final eight readback intervals recorded 771.557 ms of `Finish`, or 7.318% of 10,543.657 ms wall time. Exact work accounting remained valid: 677,691 draws plus 65,989 dispatches equals 743,680 operations, exactly 2,905 early submits × 256. This is a post-profile correctness snapshot, not a controlled performance A/B.
+
+### Bounded CPU evidence
+
+`perf stat` counts processor events over a time window. Over 20.0059 seconds it measured:
+
+- 60,948.56 ms task-clock, averaging about 3.0467 CPU cores;
+- 160,394,107,791 cycles and 99,048,018,487 instructions, or 0.6175 **IPC**—instructions completed per CPU cycle;
+- 370,499 page faults, about 18,520 per second.
+
+The permitted event scope was user space only, so reported context-switch and migration zeroes are unusable and are not evidence that scheduling events did not occur.
+
+A separate 15-second sampled-cycle profile captured 4,889 samples with zero loss:
+
+| Sample group | Share of sampled user cycles |
+|---|---:|
+| `shadPS4:GpuComm` | 30.80% |
+| `Game:Main` | 30.57% |
+| Job workers 1–5 combined | 35.51% |
+| `Common::SpinLock::lock` symbol | 27.19% |
+| Anonymous translated guest block | 22.66% |
+
+The thread and symbol rows answer different questions and must not be added together. The thread split says where samples ran; the symbol split says which code was sampled. Caller stacks still do not identify the hot lock class.
+
+### Published evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [Compact issue #84 report](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-post-readback-profile.txt) | 4,735 bytes | `639fd9adfa72b28fe19e45e98feca2c97b2615874c068aab35a64e3427964ecb` |
+| [20-second `perf stat`](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-post-readback-perf-stat.txt) | 896 bytes | `50eb65b84fd44801685d42596db9e012cd337dbc48fdb59f72c78624fd6f36c2` |
+| [Foreground screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260822-post-readback-profile.png) | 1,305,989 bytes | `8c5f465ba6fdc2de586dddd9afea556fc3e0e718721347b0edcef311a18a2a1e` |
+
+The 75,572,180-byte raw sampled profile remains local and is not published. Only its aggregate, auditable findings are included in the compact report.
+
+Decision: **complete the diagnostic without changing runtime behavior. Attribute the owning lock class before testing a bounded wait; do not globally replace spin locks and do not claim an FPS gain.**
+
+Completion snapshot: both source worktrees were clean at accepted merge `71cac551`; no emulator was running.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2952,6 +3022,7 @@ Decision: **retain `budget256`; do not promote 128 or 512, and do not describe t
 - The two corrected phase-off pairs improved settled median FPS by 16.676680% and 17.006888%. Their two-run average moved from 8.569275 to 10.012475 FPS, while median frame time fell 14.414302%.
 - The exact merged profile then reached the same lit cannery scene at 10.01605 median FPS with `budget256`, phase timing `0`, controller slot 0, 48 kHz stereo, cache close, exit `0`, and verified GPU restoration. This is a repeatable stationary-scene result around 10 FPS—not a 30 FPS, whole-game, or playable-performance claim.
 - [Issue #83](https://github.com/deucebucket/shadPS4/issues/83) closed not planned after exact merged-source calibration found both adjacent budgets slightly worse than 256: 128 changed mean/median FPS by −1.116677%/−0.068390%, while 512 changed them by −1.431554%/−0.079872%. No source branch, commit, or PR was created.
+- [Issue #84](https://github.com/deucebucket/shadPS4/issues/84) closed completed after a source-free post-readback CPU profile found `Common::SpinLock::lock` at 27.19% of sampled user cycles. Caller stacks did not identify the owning lock class, so the next gate is attribution rather than a global replacement.
 
 ## Current work map
 
@@ -3028,6 +3099,7 @@ Decision: **retain `budget256`; do not promote 128 or 512, and do not describe t
 | [Independent work-budget issue #81](https://github.com/deucebucket/shadPS4/issues/81) | Closed; completed | Phase-off C‑A‑A‑C repeated about +16.8% settled median FPS |
 | [Corrective work-budget PR #82](https://github.com/deucebucket/shadPS4/pull/82) | Merged | Work tracking no longer depends on phase timing; `budget256` selected safely |
 | [Work-budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83) | Closed; not planned | Adjacent 128/512 budgets were slightly worse; retain 256 with no source change |
+| [Post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84) | Closed; completed | Hot common spin-lock function proved; owning lock class remains unknown |
 
 ### RR — Really Readable rundown
 
@@ -3066,6 +3138,7 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 15. Keep GPU timestamps off for normal play. Do not optimize the barrier/copy as though it explains the current-buffer wait; first separate earlier recorded GPU work from host wait/wake overhead with behavior-neutral evidence.
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding submit/wait boundaries; separate driver/timeline work from host schedule/sleep/wake latency.
 17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering, input, audio, shutdown, and repeated pacing gains before calling it a whole-game or playable result.
+18. Add off-by-default per-lock-class contention attribution. Do not globally replace spin locks from a shared-symbol profile whose callers cannot distinguish page tracking, region tracking, slab allocation, or sleep-queue ownership.
 
 ## How to reproduce benchmarks
 

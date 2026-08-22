@@ -54,6 +54,7 @@
 - [Completed independent budget #81](https://github.com/deucebucket/shadPS4/issues/81)
 - [Merged corrective budget PR #82](https://github.com/deucebucket/shadPS4/pull/82)
 - [Closed budget calibration #83](https://github.com/deucebucket/shadPS4/issues/83)
+- [Completed post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84)
 
 ## Fork
 

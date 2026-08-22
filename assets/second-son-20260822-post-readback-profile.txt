@@ -1,0 +1,90 @@
+Issue 84 — post-readback Second Son bottleneck profile
+Date: 2026-08-22 America/Chicago
+
+RR — Really Readable rundown
+
+What changed before this profile?
+Nothing in this issue. The exact accepted merged build ran with the normal budget-256 profile and
+phase timing off. The earlier readback work already reduced synchronous Finish to about 7% of the
+sampled tail wall time, so this profile asks what now consumes the machine.
+
+What did the profile find?
+The work is split across three groups: the GPU communication thread (30.80% of sampled user
+cycles), the translated game main thread (30.57%), and five job workers together (35.51%). The
+single hottest named host symbol is Common::SpinLock::lock at 27.19% of all sampled user cycles.
+One anonymous translated guest block accounts for 22.66%.
+
+What does that mean?
+The Deck is not simply running out of total CPU or GPU capacity. Five worker threads spend a large
+fraction of their sampled time spinning on a host lock, while the game and GPU communication
+threads also remain active. That can waste CPU time and interfere with the threads doing useful
+work. The profile proves the hot lock function, but its captured caller stacks do not reliably
+identify which SpinLock instance caused each sample, so replacing every spin lock would be an
+unsupported leap.
+
+What happens next?
+Add off-by-default, per-lock-class contention counters for the small set of host SpinLock users.
+Identify page tracking, region tracking, slab allocation, or sleep-queue ownership before testing
+a bounded wait strategy. Do not claim a speedup from this diagnostic alone.
+
+Exact accepted build and run
+commit=71cac5517b16a47225d6334ac12df1ea25aff36a
+description=v.0.18.0-110-g71cac551
+binary_bytes=374553592
+binary_sha256=b4fe67aa2ae9996b2b9e5c2fb06a7a50c2ca56c2b56f525dcdac694552b2ab92
+run=20260822-005534-fork
+phase_split=0
+gpu_envelope=0
+guest_work_budget=256
+
+Foreground correctness
+- Correctly lit cannery tutorial scene with Delsin, complete geometry, text, and shadows.
+- Steam Deck controller registered in slot 0.
+- Main audio output opened at 48000 Hz stereo.
+- Cache dumped and wrapper exit status 0.
+- Screenshot: post-readback-profile-window.png, 1305989 bytes, SHA-256
+  8c5f465ba6fdc2de586dddd9afea556fc3e0e718721347b0edcef311a18a2a1e.
+
+Final 600 MangoHud samples after the bounded profiler had ended
+- Samples in full run: 3192.
+- FPS mean/median: 10.195402 / 10.003150.
+- Frame time mean/median/p95/p99 ms: 98.623063 / 99.968650 / 105.876850 / 116.793000.
+- CPU load mean/median: 42.658764% / 42.105300%.
+- GPU load mean/median: 40.370000% / 40.000000%.
+
+Final-eight readback intervals
+- 1024 requests; 133819 copies; 214180352 downloaded bytes.
+- Finish 771.557 ms; current wait 702.800 ms; wall 10543.657 ms.
+- Finish share 7.318%; request rate 97.120/s.
+- 2905 early submits; 677691 draws + 65989 dispatches = 743680 = 2905 * 256.
+- Phase timing and GPU envelope remained off.
+
+Bounded 20-second perf stat
+- task-clock: 60948.56 ms, or about 3.0467 CPU cores on average.
+- cycles: 160394107791.
+- instructions: 99048018487; approximately 0.6175 instructions per cycle.
+- branches: 17116974943; branch misses: 170498594, approximately 0.9961%.
+- page faults: 370499, approximately 18520/s.
+- Compact source: perf-stat-20s.txt, 896 bytes, SHA-256
+  50eb65b84fd44801685d42596db9e012cd337dbc48fdb59f72c78624fd6f36c2.
+- Context-switch and migration values were not usable because the permitted event scope was
+  user-space only; zeroes are not treated as proof of no scheduling.
+
+Bounded 15-second sampled-cycle profile
+- 4889 samples, zero lost samples, approximately 117998537423 sampled user cycles.
+- Thread shares: GPU communication 30.80%; game main 30.57%; JobWorker1-5 together 35.51%; audio
+  event manager 2.04%; remaining named threads under 1% each.
+- Named symbol shares: Common::SpinLock::lock 27.19%; anonymous translated guest block 22.66%;
+  Image::GetBarriers 2.22%; TextureCache::FindImage 1.31%; GPU communication mutex lock 0.69%;
+  SearchBinaryInfo 0.63%; Rasterizer::BindTextures 0.60%.
+- SpinLock shares by thread: Game main 3.26%; workers 1-5 contributed approximately 4.34%, 4.93%,
+  4.78%, 5.09%, and 4.79% respectively.
+- Raw local profile: perf-cycles-15s.data, 75572180 bytes, SHA-256
+  4688fd5738f6c25427fe02e398a53a343d7f3640308ce39c2fc2180073e850a9.
+- The raw profile remains local because it is large; only aggregate host evidence should be
+  published.
+
+Decision
+COMPLETE the diagnostic with no source change. Open a separate per-lock-class attribution issue.
+The hot SpinLock result is strong enough to investigate, but not specific enough to justify a
+global lock replacement. Correct gameplay remains around 10 FPS, not yet playable in real time.

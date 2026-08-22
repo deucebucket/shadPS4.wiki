@@ -1,0 +1,16 @@
+# started on Sat Aug 22 00:56:24 2026
+
+
+ Performance counter stats for process id '2108937':
+
+          60948.56 msec task-clock:u                                                          
+      160394107791      cycles:u                                                              
+       99048018487      instructions:u                                                        
+       17116974943      branches:u                                                            
+         170498594      branch-misses:u                                                       
+            370499      page-faults:u                                                         
+                 0      context-switches:u                                                    
+                 0      cpu-migrations:u                                                      
+
+      20.005915169 seconds time elapsed
+
