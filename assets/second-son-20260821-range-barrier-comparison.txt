@@ -1,0 +1,170 @@
+Issue 71 / draft PR 72 — copied-range precise-readback barrier experiment
+Date: 2026-08-21
+Repository: deucebucket/shadPS4 (private development fork only)
+Issue: https://github.com/deucebucket/shadPS4/issues/71
+Draft PR: https://github.com/deucebucket/shadPS4/pull/72
+Topic branch: perf/readback-range-barrier
+Implementation commit: ebfd1be553df9f6a4cd93b9b297e161af1840360
+Exact tested binary: v.0.18.0-96-gebfd1be5
+Binary size: 374361712 bytes
+Binary SHA-256: 770ba454abab5a7e4fde9818b1956acfdf736e23defa6a14a6905757f18cc421
+
+RR — Really Readable rundown
+
+What changed?
+The accepted path places one Vulkan transfer-read barrier over the complete cached buffer before
+copying precise readback ranges. The opt-in candidate keeps one barrier but limits its offset and
+size to the smallest contiguous span containing every range that the request will actually copy.
+Copies, scheduler Finish, CPU writeback, dirty tracking, and the accepted default remain unchanged.
+
+What does the evidence prove?
+The scope reduction is real and large. Across the last eight counter intervals, the summed copied
+span was only 0.420% to 0.581% of the complete-buffer scope. All six controlled foreground runs
+rendered the correctly lit cannery scene with Delsin and the tutorial/objective visible, registered
+the controller, opened the guest 48 kHz eight-channel stream through the forced stereo host path,
+and exited cleanly with status 0.
+
+Why is this rejected?
+The performance improvement did not replicate. The first candidate/control pair was neutral. The
+second candidate appeared faster only because its control was an end-of-sequence thermal/order and
+request-mix outlier. A separately cooled reverse-order pair made the candidate slightly slower and
+worsened p95 frame time. Narrower synchronization scope therefore has no proven gameplay benefit.
+
+What happens next?
+Close issue 71 as not planned and close draft PR 72 unmerged. Preserve the implementation and
+measurements as negative evidence, keep the selector off, and leave the accepted runtime untouched.
+A future experiment must target a different part of the readback wait rather than assuming that
+the nominal barrier byte range is the dominant cost.
+
+Excluded discovery smoke
+
+20260821-211923-fork used the first implementation build. Its range counters were zero because the
+new per-buffer fields were not rolled into the per-request aggregate. That diagnostic defect was
+fixed in ebfd1be5. The run is retained as discovery evidence but excluded from all comparisons.
+
+Controlled foreground runs — final 600 MangoHud samples
+
+C1 control, selector 0
+  run: 20260821-212227-fork
+  samples: 2700
+  FPS mean/median/p1: 7.797603 / 7.498885 / 4.269942
+  frame time mean/median/p95 ms: 135.365661 / 133.353500 / 201.101200
+  screenshot: foreground-control-hud.png
+  screenshot SHA-256: 6fd3529838ecf4ecf1b7bd41d8aca2039bf1ee2ea348875a0c886dc46a60f33b
+
+A1 candidate, selector 1
+  run: 20260821-212810-fork
+  samples: 1398
+  FPS mean/median/p1: 7.786764 / 7.499390 / 4.284239
+  frame time mean/median/p95 ms: 134.930470 / 133.344000 / 184.265550
+  screenshot: foreground-candidate-a1-hud.png
+  screenshot SHA-256: 6f5a7955ebe5c020d9d2981884eae712b4a966e32826a66a958c04f12d854ec3
+
+A2 candidate, selector 1
+  run: 20260821-213051-fork
+  samples: 1400
+  FPS mean/median/p1: 7.230023 / 6.678605 / 3.747063
+  frame time mean/median/p95 ms: 149.162701 / 149.732000 / 233.789000
+  screenshot: foreground-candidate-a2-hud.png
+  screenshot SHA-256: 959d51ec58a040681ea457585bbe659f72699442089dcdd09b853813ae29b441
+
+C2 control, selector 0
+  run: 20260821-213334-fork
+  samples: 1358
+  FPS mean/median/p1: 6.115576 / 5.903460 / 3.514180
+  frame time mean/median/p95 ms: 174.028039 / 169.392000 / 233.105000
+  screenshot: foreground-control-c2-hud.png
+  screenshot SHA-256: a0e0363dd00e16006b73f43879fd234749e616d4d87ff81c0d414f93f9256a83
+
+A3 candidate, selector 1, cooled reverse-order pair
+  run: 20260821-213722-fork
+  samples: 1137
+  FPS mean/median/p1: 7.695599 / 7.498260 / 4.353990
+  frame time mean/median/p95 ms: 135.280421 / 133.364000 / 184.236400
+  screenshot: foreground-candidate-a3-hud.png
+  screenshot SHA-256: f72326ccaaeaf9c361303007259e8698aa2b0ddf4ad061acfec555f9364834a9
+
+C3 control, selector 0, cooled reverse-order pair
+  run: 20260821-213947-fork
+  samples: 1168
+  FPS mean/median/p1: 7.816722 / 7.506425 / 6.003850
+  frame time mean/median/p95 ms: 129.146968 / 133.219500 / 149.973400
+  screenshot: foreground-control-c3-hud.png
+  screenshot SHA-256: aaaa8f0b4e9e395e9cbda169028d3cc72e11e43534eb6ff587bc996211e6f8af
+
+Pair deltas, candidate relative to control
+
+A1 versus C1
+  FPS mean: -0.139004%
+  FPS median: +0.006734%
+  frame time mean: -0.321493%
+  frame time median: -0.007124%
+  frame time p95: -8.371730%
+  interpretation: neutral; no meaningful median improvement.
+
+A2 versus C2
+  FPS mean: +18.223091%
+  FPS median: +13.130351%
+  frame time mean: -14.288122%
+  frame time median: -11.606215%
+  frame time p95: +0.293430%
+  interpretation: not accepted; C2 is the end-of-sequence thermal/order outlier and the request
+  mix differs substantially. The apparent gain does not replicate.
+
+A3 versus C3, cooled reverse order
+  FPS mean: -1.549537%
+  FPS median: -0.108773%
+  frame time mean: +4.749204%
+  frame time median: +0.108468%
+  frame time p95: +22.846051%
+  interpretation: regression; rejects the performance hypothesis.
+
+Final-eight readback intervals
+
+C1 control
+  requests/writes/reads: 1024 / 477 / 547
+  download calls/copies: 551 / 96360
+  downloaded bytes: 136454144
+  barrier span/buffer bytes: 152091140 / 29928472576 (0.508%)
+  Finish/wall ms: 3577.861 / 10960.906
+
+A1 candidate
+  requests/writes/reads: 1024 / 562 / 462
+  download calls/copies: 631 / 83215
+  downloaded bytes: 127218752
+  barrier span/buffer bytes: 140649020 / 24350081024 (0.578%)
+  Finish/wall ms: 2803.305 / 8751.162
+
+A2 candidate
+  requests/writes/reads: 1024 / 469 / 555
+  download calls/copies: 542 / 89643
+  downloaded bytes: 133163584
+  barrier span/buffer bytes: 147699798 / 25429049344 (0.581%)
+  Finish/wall ms: 3561.339 / 11484.659
+
+C2 control
+  requests/writes/reads: 1024 / 709 / 315
+  download calls/copies: 626 / 128388
+  downloaded bytes: 128345728
+  barrier span/buffer bytes: 149248768 / 35496787968 (0.420%)
+  Finish/wall ms: 7549.227 / 18133.846
+
+A3 candidate
+  requests/writes/reads: 1024 / 680 / 344
+  download calls/copies: 677 / 142121
+  downloaded bytes: 141195584
+  barrier span/buffer bytes: 164314068 / 38521634816 (0.427%)
+  Finish/wall ms: 4962.435 / 15504.542
+
+C3 control
+  requests/writes/reads: 1024 / 607 / 417
+  download calls/copies: 653 / 121637
+  downloaded bytes: 152391744
+  barrier span/buffer bytes: 172071020 / 34991865856 (0.492%)
+  Finish/wall ms: 4275.291 / 12652.194
+
+Decision
+
+REJECT. The byte-scope reduction is proven, but no repeatable gameplay/frame-time gain is proven.
+The large differences in read/write mix, copies, allocation totals, thermal position, and observed
+Finish timing prevent causal attribution to the barrier window. Draft PR 72 must remain unmerged.

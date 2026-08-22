@@ -8,29 +8,29 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 
 ## Current status
 
-**The byte-dominant host-visible buffer prototype reduced internal copy work but made foreground pacing worse.** Across the exact C‑A‑A‑C pair average, the candidate reduced tail-eight downloaded bytes 28.745901%, copies 62.643272%, `Finish` time 32.352463%, and interval wall time 28.962927%. Final-600 median FPS still fell 5.167774% and median frame time rose 4.914525%. [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) is closed not planned and draft [PR #70](https://github.com/deucebucket/shadPS4/pull/70) is closed unmerged. The game is still not playable.
+**The copied-range barrier prototype proved a dramatic scope reduction but no repeatable foreground speedup.** Its barrier covered only 0.420–0.581% of the whole-buffer scope. The first pair was neutral, the apparent A2/C2 gain was invalidated by thermal/order and request-mix differences, and the cooled reverse pair measured candidate median FPS −0.108773% with p95 frame time +22.846051%. [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) is closed not planned and draft [PR #72](https://github.com/deucebucket/shadPS4/pull/72) is closed unmerged. The game is still not playable.
 
-![Rejected host-visible hot-buffer candidate in correct foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-host-visible-hot-buffer-a1-clean.png)
+![Rejected copied-range barrier candidate in cooled foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-hud.png)
 
-The 3,172,162-byte A1 screenshot has SHA-256 `e95f262ae6dd4270235f869859756084a179034e700e490aa55ea0eea624178b`. It proves correct lighting, Delsin, the cannery, movement prompt, objective, and foreground reachability with the candidate active. It does not prove a speedup.
+The 1,322,900-byte cooled A3 HUD screenshot has SHA-256 `f72326ccaaeaf9c361303007259e8698aa2b0ddf4ad061acfec555f9364834a9`. It proves correct lighting, Delsin, the cannery, movement prompt, objective, and foreground reachability with the candidate active. It does not prove a speedup.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the candidate followed the selected `0x26cf58000` buffer through 9 and 8 replacements, kept direct-host calls nonzero, and substantially reduced measured copy work. It nevertheless lost median foreground performance.
-- **What it means:** the mechanism worked, but it did not make the game faster. Less internal copying is not enough to justify a profile when visible frame pacing regresses.
-- **Why:** **host-visible memory** lets the CPU and GPU access the same mapped allocation, avoiding some staging copies. The tail-eight request mix differed between runs, so lower internal work is mechanism evidence—not clean proof that it caused the FPS result.
-- **What the next test proves — Unknown:** a successor must isolate the remaining frame cost under a more closely matched request mix and reproduce a foreground FPS/frame-time benefit before any profile can be promoted.
+- **What happened — Proven:** the candidate replaced each whole-buffer transfer-read barrier with one barrier around the smallest contiguous span actually copied. The scope fell below 0.6%, but the foreground benefit did not replicate.
+- **What it means:** making the synchronization region much smaller is technically real, yet it is not a useful optimization for this scene by itself. The draft is rejected.
+- **Why:** a **barrier** orders GPU memory access; its byte range can be narrowed without necessarily reducing the time the GPU must wait. The run order, thermals, and request mix made the middle pair incomparable, while the cooled reverse pair was slightly slower with worse tail frame time.
+- **What the next test proves — Unknown:** a future experiment must target a different part of the readback wait rather than assuming the nominal barrier byte range is the dominant cost.
 
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source is restored to merged [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c). Candidate source `79ef69fcd4dfd19085490034b1a47f7ee2cc56a2` remains only in closed draft PR #70.
-- **What it means:** no host-visible selector is installed or promoted; normal merged readback behavior remains selected.
-- **Why:** correctness and lower copy counters are necessary but not sufficient. A candidate that loses median FPS and frame time does not replace the stable build.
-- **What the next test proves — Unknown:** the next bounded design must explain the gap between reduced copy work and unchanged/slower frames before changing residency again.
+- **What happened — Proven:** accepted source/runtime remains merged [`66b91bb1f97a903987902b0a788f98830beb1c2c`](https://github.com/deucebucket/shadPS4/commit/66b91bb1f97a903987902b0a788f98830beb1c2c). Tested implementation `ebfd1be553df9f6a4cd93b9b297e161af1840360` and docs-only final `4f9c548b` remain only in closed draft PR #72 history.
+- **What it means:** the range-barrier selector is absent and normal whole-buffer barrier behavior remains selected.
+- **Why:** a smaller synchronization scope did not produce a repeatable foreground benefit, so it does not replace the accepted path.
+- **What the next test proves — Unknown:** the next readback design must measure a different source of waiting and beat a cooled reverse-order control.
 
-Issue #69 completion snapshot: `deck-runtime` and accepted source were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`. Stable `deck-runtime` held the 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`; `sync-clean` held the 374,344,144-byte accepted-source rebuild, SHA-256 `1539cf17d52c43ea415b353723efd7f70d398dc9ccc2a47403401651b393141f`. The selector file was absent, the topic was pruned locally and remotely, GPU state was `auto`, and no emulator remained running. Upstream remained fetch-only and untouched.
+Issue #71 completion snapshot: `deck-runtime` and `sync-clean` were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`. Stable `deck-runtime` retained its 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`; `sync-clean` remained detached at accepted source. The range-barrier selector file was absent, the topic was pruned locally and remotely, GPU state was `auto`, and no emulator remained running. Upstream remained fetch-only and untouched.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -70,6 +70,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Rejected selective host-visible runtime issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [closed unmerged draft PR #66](https://github.com/deucebucket/shadPS4/pull/66) — correct foreground path, but 0.157% pacing noise and worse readback timing
 - [Completed per-buffer readback counters #67](https://github.com/deucebucket/shadPS4/issues/67) / [merged PR #68](https://github.com/deucebucket/shadPS4/pull/68) — two 21 MiB buffers dominate bytes; finish timing remains associative
 - [Rejected byte-dominant host-visible issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [closed unmerged draft PR #70](https://github.com/deucebucket/shadPS4/pull/70) — copy work fell, but final-600 median FPS regressed 5.167774%
+- [Rejected copied-range barrier issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [closed unmerged draft PR #72](https://github.com/deucebucket/shadPS4/pull/72) — scope fell below 0.6%, but the cooled reverse pair rejected a speedup
 
 ## Snapshot
 
@@ -106,6 +107,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Selective host-visible runtime | Rejected: one buffer covered 0.514% of candidate bytes; FPS +0.157% noise, finish +2.868% worse | [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) / [PR #66](https://github.com/deucebucket/shadPS4/pull/66) |
 | Per-buffer readback contributions | Merged: two 21 MiB buffers account for 96.022646% of tail-eight bytes; zero table drops | [Issue #67 result](https://github.com/deucebucket/shadPS4/issues/67#issuecomment-5377055153) / [PR #68](https://github.com/deucebucket/shadPS4/pull/68) |
 | Byte-dominant host-visible runtime | Rejected: bytes −28.745901% and copies −62.643272%, but median FPS −5.167774% and frame time +4.914525% | [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) / [PR #70](https://github.com/deucebucket/shadPS4/pull/70) |
+| Copied-range readback barrier | Rejected: 0.420–0.581% scope, but cooled reverse median FPS −0.108773% and p95 frame time +22.846051% | [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) / [PR #72](https://github.com/deucebucket/shadPS4/pull/72) |
 
 ## Next gates
 
@@ -121,12 +123,13 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 10. Keep the write-discard probe `off` during normal play. Do not implement a broad bypass: more than 93% of dirty requests still needed old GPU data. A future candidate must first prove a narrowly identifiable class of complete overwrites.
 11. Keep upstream fetch-only and integrate reviewed changes through the owned fork. The current source graph is zero commits behind; do not mistake source synchronization or a smoke-run median for a performance improvement.
 12. Keep the host-visible selector file absent. Do not promote the rejected `0x26cf58000` lineage candidate despite its copy-work reduction. A successor must first isolate remaining wait/queue cost under a matched request mix, then reproduce a foreground FPS/frame-time benefit before profile or code retention.
+13. Keep the copied-range barrier selector file absent. Do not interpret the 0.420–0.581% byte scope as elapsed-time savings. A successor must target a different measured component of the readback wait and pass cooled reverse-order foreground controls.
 
 The dev log is updated after material foreground tests, benchmark decisions, and merged changes. Regressions are recorded as evidence instead of being hidden.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the targeted host-visible path stayed active through buffer replacement and sharply reduced internal copy counters, but the controlled pair average made median gameplay pacing worse.
-- **What it means:** the draft is rejected, the selector is absent, and the stable source/runtime remain selected. Approximately 9–10 FPS is still not playable.
-- **Why:** fewer downloaded bytes and copies do not guarantee shorter frames when queue waits and request mix also change. Internal counters cannot overrule the matched foreground result.
-- **What the next test proves — Unknown:** a future diagnostic must explain which remaining waits land on the critical frame path before another residency experiment is worth retaining.
+- **What happened — Proven:** the copied-range barrier reduced nominal synchronization scope by more than 99%, but the only cooled reverse-order pair was slightly slower and had 22.846051% worse p95 frame time.
+- **What it means:** the draft is rejected, its selector is absent, and stable source/runtime remain selected. Approximately 7–8 FPS in the controlled windows is not playable.
+- **Why:** barrier byte coverage and barrier wait duration are not interchangeable. The GPU may still wait for the same dependency even when the ordered range is smaller.
+- **What the next test proves — Unknown:** the next bounded experiment must address another measured contributor to `Finish`/wait time and reproduce a win against a cooled control.

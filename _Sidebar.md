@@ -41,6 +41,8 @@
 - [Merged contribution counters PR #68](https://github.com/deucebucket/shadPS4/pull/68)
 - [Rejected hot-buffer runtime #69](https://github.com/deucebucket/shadPS4/issues/69)
 - [Closed unmerged hot-buffer draft #70](https://github.com/deucebucket/shadPS4/pull/70)
+- [Rejected copied-range barrier #71](https://github.com/deucebucket/shadPS4/issues/71)
+- [Closed unmerged range-barrier draft #72](https://github.com/deucebucket/shadPS4/pull/72)
 
 ## Fork
 

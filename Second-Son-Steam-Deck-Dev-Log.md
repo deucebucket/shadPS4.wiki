@@ -6,18 +6,18 @@ Last updated: **2026-08-21**
 
 The game now reaches visually correct, controllable gameplay inside the fish cannery through the visible Steam Gaming Mode / Gamescope path. Geometry, lighting, the scene, and UI are present in the retained baseline capture.
 
-The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The first byte-dominant host-visible-buffer experiment reduced copy work but failed its foreground performance gate.
+The normal `inFAMOUS Second Son (shadPS4 Deck)` Steam shortcut and runtime-profile routing remain correct. The copied-range barrier experiment reduced nominal synchronization scope below 0.6% of whole-buffer scope but failed its repeatability gate.
 
-The game is still **not playable**. Issue #69 is closed not planned and draft PR #70 is closed unmerged. Across the exact C‑A‑A‑C pair average, candidate median FPS fell 5.167774% and median frame time rose 4.914525%; no profile was promoted.
+The game is still **not playable**. Issue #71 is closed not planned and draft PR #72 is closed unmerged. The first pair was neutral, the middle apparent gain was invalid, and the cooled reverse-order candidate measured median FPS −0.108773% with p95 frame time +22.846051%; no selector was promoted.
 
 Testing policy: game runs stay in foreground Gamescope, with timestamped screenshots and MangoHud data retained alongside each run. Build-only work may run unattended.
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the candidate followed the selected buffer across replacement objects and reduced tail-eight bytes 28.745901% and copy count 62.643272%, but median foreground FPS regressed.
-- **What it means:** the host-visible mechanism was active and visually correct, yet it did not make gameplay faster. The candidate is rejected.
-- **Why:** host-visible memory can remove staging-copy work, but the frame still depends on other GPU and synchronization work. Request mix also varied, so the internal reductions are mechanism evidence rather than causal proof of frame performance.
-- **What the next test proves — Unknown:** a future diagnostic must find which remaining wait is on the critical frame path and reproduce an FPS/frame-time benefit under a more closely matched request mix.
+- **What happened — Proven:** the candidate placed one transfer-read barrier around only the ranges copied by each request. The scope fell to 0.420–0.581% of whole-buffer scope, but no gameplay improvement replicated.
+- **What it means:** the optimization changes the intended technical quantity, yet that quantity is not the dominant performance lever in this test. The candidate is rejected.
+- **Why:** a **barrier** orders GPU access. Reducing its byte range does not necessarily shorten the dependency wait; order, thermals, and request mix also changed across the sequence.
+- **What the next test proves — Unknown:** another bounded experiment must target a different measured part of the readback wait and beat a cooled reverse-order control.
 
 ## Known-good baseline — 2026-08-20
 
@@ -2364,6 +2364,116 @@ Candidate pair-average deltas were downloaded bytes **−28.745901%**, copies **
 
 Decision: **do not revive this lineage selector from its copy-counter result. Explain the remaining frame-critical wait first, then require repeatable matched foreground pacing before retaining another residency prototype.**
 
+## Copied-range readback barrier rejected — issue #71 / closed PR #72 — 2026-08-21
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the candidate replaced each whole-buffer transfer-read barrier with one barrier around the smallest contiguous span containing every range the request would copy. The measured span was only 0.420–0.581% of whole-buffer scope.
+- **What it means:** the synchronization scope became more precise by more than 99%, but gameplay did not become repeatably faster. The draft was closed without merge and no selector was promoted.
+- **Why:** a **barrier** tells the GPU which memory access must finish before another begins. Its byte range can shrink while the same dependency still takes the same time. The first pair was neutral; the middle apparent win had order/thermal/request-mix confounders; the cooled reverse pair was slightly slower with worse p95 frame time.
+- **What the next test proves — Unknown:** another bounded experiment must target a different measured portion of readback waiting and beat a cooled reverse-order foreground control.
+
+### Experiment identity and mechanism
+
+- [Issue #71](https://github.com/deucebucket/shadPS4/issues/71): closed not planned
+- [Draft PR #72](https://github.com/deucebucket/shadPS4/pull/72): closed, draft, unmerged
+- Initial implementation: `c2752653`; corrected tested implementation: `ebfd1be553df9f6a4cd93b9b297e161af1840360`; docs-only final: `4f9c548b`
+- Exact tested identity: `v.0.18.0-96-gebfd1be5`
+- Exact binary: 374,361,712 bytes; SHA-256 `770ba454abab5a7e4fde9818b1956acfdf736e23defa6a14a6905757f18cc421`
+
+The accepted path places one Vulkan transfer-read barrier over the complete cached buffer before copying precise-readback ranges. The opt-in candidate kept one barrier but limited its offset and size to the smallest contiguous span that covered the ranges actually copied. Copies, scheduler `Finish`, CPU writeback, dirty tracking, and the accepted default behavior were unchanged.
+
+Discovery run `20260821-211923-fork` is excluded from every comparison. Its first implementation build did not roll the new per-buffer range fields into the per-request aggregate, so the reported range counters remained zero. Commit `ebfd1be553df9f6a4cd93b9b297e161af1840360` corrected that diagnostic defect before the six controlled runs.
+
+### Foreground correctness proof
+
+All six controlled runs rendered the correctly lit Fish Cannery with Delsin, tutorial prompt, and objective visible. Every run registered the controller, opened the guest 48 kHz eight-channel stream through the forced stereo host path, and exited `0`. The captures prove foreground correctness and test reachability—not a speedup.
+
+| C1 control | A1 candidate |
+|---|---|
+| ![C1 whole-buffer barrier control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c1-hud.png) | ![A1 copied-range barrier candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a1-hud.png) |
+
+| A2 candidate | C2 control |
+|---|---|
+| ![A2 copied-range barrier candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a2-hud.png) | ![C2 whole-buffer barrier control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c2-hud.png) |
+
+| A3 cooled candidate | C3 cooled control |
+|---|---|
+| ![A3 cooled copied-range candidate](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-hud.png) | ![C3 cooled whole-buffer control](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c3-hud.png) |
+
+### Exact final-600 performance result
+
+| Leg | Run | Mean FPS | Median FPS | 1% low | Mean frame time | Median frame time | p95 frame time |
+|---|---|---:|---:|---:|---:|---:|---:|
+| C1 | `20260821-212227-fork` | 7.797603 | 7.498885 | 4.269942 | 135.365661 ms | 133.353500 ms | 201.101200 ms |
+| A1 | `20260821-212810-fork` | 7.786764 | 7.499390 | 4.284239 | 134.930470 ms | 133.344000 ms | 184.265550 ms |
+| A2 | `20260821-213051-fork` | 7.230023 | 6.678605 | 3.747063 | 149.162701 ms | 149.732000 ms | 233.789000 ms |
+| C2 | `20260821-213334-fork` | 6.115576 | 5.903460 | 3.514180 | 174.028039 ms | 169.392000 ms | 233.105000 ms |
+| A3 | `20260821-213722-fork` | 7.695599 | 7.498260 | 4.353990 | 135.280421 ms | 133.364000 ms | 184.236400 ms |
+| C3 | `20260821-213947-fork` | 7.816722 | 7.506425 | 6.003850 | 129.146968 ms | 133.219500 ms | 149.973400 ms |
+
+| Pair | Median FPS delta | Median frame-time delta | p95 frame-time delta | Decision |
+|---|---:|---:|---:|---|
+| A1 versus C1 | +0.006734% | −0.007124% | −8.371730% | Neutral; no meaningful median improvement |
+| A2 versus C2 | +13.130351% | −11.606215% | +0.293430% | Invalid as promotion evidence; C2 is the end-of-sequence order/thermal/request-mix outlier and the apparent gain did not replicate |
+| A3 versus C3, cooled reverse order | **−0.108773%** | **+0.108468%** | **+22.846051%** | Regression; performance hypothesis rejected |
+
+The cooled reverse-order pair is the discriminating result: the candidate did not improve median pacing and worsened the long-frame tail. The game remains far from playable.
+
+### Tail-eight barrier-scope evidence
+
+| Leg | Requests | Writes / reads | Downloaded bytes | Barrier span / buffer bytes | Scope | `Finish` / wall |
+|---|---:|---:|---:|---:|---:|---:|
+| C1 | 1,024 | 477 / 547 | 136,454,144 | 152,091,140 / 29,928,472,576 | 0.508% | 3,577.861 / 10,960.906 ms |
+| A1 | 1,024 | 562 / 462 | 127,218,752 | 140,649,020 / 24,350,081,024 | 0.578% | 2,803.305 / 8,751.162 ms |
+| A2 | 1,024 | 469 / 555 | 133,163,584 | 147,699,798 / 25,429,049,344 | 0.581% | 3,561.339 / 11,484.659 ms |
+| C2 | 1,024 | 709 / 315 | 128,345,728 | 149,248,768 / 35,496,787,968 | 0.420% | 7,549.227 / 18,133.846 ms |
+| A3 | 1,024 | 680 / 344 | 141,195,584 | 164,314,068 / 38,521,634,816 | 0.427% | 4,962.435 / 15,504.542 ms |
+| C3 | 1,024 | 607 / 417 | 152,391,744 | 172,071,020 / 34,991,865,856 | 0.492% | 4,275.291 / 12,652.194 ms |
+
+**Proven:** the candidate limits barrier scope to the copied range, cutting nominal coverage by more than 99%. **Not proven:** that scope reduction shortens the frame-critical dependency. Read/write mix, copies, allocation totals, thermal position, and associated `Finish` timing differed, so none of the internal timing deltas can replace the foreground repeatability result.
+
+### Published exact evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [C1 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c1-hud.png) | 1,354,498 bytes | `6fd3529838ecf4ecf1b7bd41d8aca2039bf1ee2ea348875a0c886dc46a60f33b` |
+| [A1 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a1-hud.png) | 1,298,378 bytes | `6f5a7955ebe5c020d9d2981884eae712b4a966e32826a66a958c04f12d854ec3` |
+| [A2 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a2-hud.png) | 1,314,124 bytes | `959d51ec58a040681ea457585bbe659f72699442089dcdd09b853813ae29b441` |
+| [C2 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c2-hud.png) | 1,322,819 bytes | `a0e0363dd00e16006b73f43879fd234749e616d4d87ff81c0d414f93f9256a83` |
+| [A3 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-hud.png) | 1,322,900 bytes | `f72326ccaaeaf9c361303007259e8698aa2b0ddf4ad061acfec555f9364834a9` |
+| [C3 HUD](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c3-hud.png) | 1,315,200 bytes | `aaaa8f0b4e9e395e9cbda169028d3cc72e11e43534eb6ff587bc996211e6f8af` |
+| [Exact six-run comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-comparison.txt) | 7,075 bytes | `d2c065428d3b309a690c2435ec6149f4e57d09b77f324a977d76a15a2e189cc5` |
+| [C1 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c1-performance-summary.txt) | 1,066 bytes | `39d146b219a6452116865ecd7aeeb77538d385506fd2365368bd3861bb01c49d` |
+| [C1 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c1-system.txt) | 5,575 bytes | `37119ae742c52f37e8976b348f49b35275e4b3cabc4a85efe501a7a69606150b` |
+| [C1 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c1-console.log.gz) | 40,359 bytes | `d5f4be24ac42a7fcc97a04dae6bd51b9b41d7d71f8a03ccf8f7e64138fa0d392` |
+| [A1 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a1-performance-summary.txt) | 1,064 bytes | `d0ca4ae4c1abba406b4bf15686a712ccad9786a8548b18aef16225d2cc5ad1da` |
+| [A1 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a1-system.txt) | 5,575 bytes | `7d72fdf1cf7973320d0459789a17c7f60188cb0cedcd881a6e499f239f784337` |
+| [A1 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a1-console.log.gz) | 24,884 bytes | `6c9511b2c036a89874e76ed9e2aabfc1f3455a169120bcfe1416c856b917ad67` |
+| [A2 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a2-performance-summary.txt) | 1,065 bytes | `c4ce23bc4eeb1feab24065266bdee67e634158dca1ab9d1746d7d44d2494a553` |
+| [A2 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a2-system.txt) | 5,575 bytes | `4853db1fad3d0d4a8a1b96d879f77be7f71c20009a05aaf07bcd0745fffb8043` |
+| [A2 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a2-console.log.gz) | 23,939 bytes | `d1fc519e664f9d4a771a97dccffbc8ff17c9870d305aa837bb2adc696cac81ee` |
+| [C2 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c2-performance-summary.txt) | 1,066 bytes | `2e1c597cf7f65fc9eb432678ce492bf5df75f1a9f720ad9819a62916fee051f3` |
+| [C2 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c2-system.txt) | 5,575 bytes | `973c638cb01d4d0f01cdfbe10378fc2ed2cb7cbc1e9b7447ed63ccce513c39ec` |
+| [C2 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c2-console.log.gz) | 20,857 bytes | `07e53d32ff92352d6d8535c13b4f5ea3df2e0948d0b4cf1bf1742c57810b0f5f` |
+| [A3 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-performance-summary.txt) | 1,064 bytes | `0a075e50571ce362c14b50bb59add0060a0999ee3040428810b70645f6efee40` |
+| [A3 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-system.txt) | 5,575 bytes | `0858db4a74fd74063d52befb3f07ce685c1b2df9bf856bc5c2a96b6c668a6182` |
+| [A3 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-a3-console.log.gz) | 20,659 bytes | `61e7a17856c8b290346def12e67893886a1f13f8f4febe6a610c55590c9ce62f` |
+| [C3 performance](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c3-performance-summary.txt) | 1,063 bytes | `3bc3f921020c265a0d79e47c8fb48536aaaa7f3e4a65c238710b43516b619c53` |
+| [C3 system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c3-system.txt) | 5,575 bytes | `fc9b751e2dddb12b2870f8f56049e4593e0ad83393060083683dfa5d25f7642c` |
+| [C3 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-c3-console.log.gz) | 21,353 bytes | `00dae040e950be45ab7b0762211c85f2dd821b5c053f3f40a2b1a1e4b5adc88c` |
+| [Excluded smoke system](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-smoke-system.txt) | 5,575 bytes | `acb46c4888392b85e2d47bc84c37f4d1f17a7384a3465081504eee35b325c1bd` |
+| [Excluded smoke compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260821-range-barrier-smoke-console.log.gz) | 15,459 bytes | `4151a6ed91df7289027a8612c15db568ccc75754812d6cdcf035e8ba9fb0809f` |
+
+### Decision and restored state
+
+- Verdict: **scope reduction proven; performance benefit rejected**. No merge, selector, FPS win, or playability claim.
+- Issue #71: closed not planned; draft PR #72: closed unmerged; topic pruned locally and remotely.
+- Issue-completion source/runtime snapshot: both source worktrees were clean at `66b91bb1f97a903987902b0a788f98830beb1c2c`, with `sync-clean` detached and `deck-runtime` on the accepted branch; stable runtime retained the 374,401,912-byte binary, SHA-256 `9cac47663e8d22958ed4afb72e096b922a5bd8cb0fbd5fb05355c31b11491d9e`.
+- Completion state: range-barrier selector file absent, GPU property `auto`, no emulator running.
+
+Decision: **do not assume barrier byte range is the dominant cost. Preserve this as negative evidence and target a separately measured part of the readback wait next.**
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -2417,6 +2527,7 @@ Decision: **do not revive this lineage selector from its copy-counter result. Ex
 - [Issue #65](https://github.com/deucebucket/shadPS4/issues/65) closed not planned and draft [PR #66](https://github.com/deucebucket/shadPS4/pull/66) closed unmerged after the one-buffer host-visible runtime path covered only 0.514% of candidate bytes, changed pacing by +0.157% noise, and worsened readback finish time.
 - [Issue #67](https://github.com/deucebucket/shadPS4/issues/67) closed completed and [PR #68](https://github.com/deucebucket/shadPS4/pull/68) merged behavior-neutral per-buffer contribution counters at `66b91bb1f97a903987902b0a788f98830beb1c2c`; the exact foreground run recorded zero table drops and showed that two 21,053,440-byte buffers accounted for 96.022646% of tail-eight downloaded bytes.
 - [Issue #69](https://github.com/deucebucket/shadPS4/issues/69) closed not planned and draft [PR #70](https://github.com/deucebucket/shadPS4/pull/70) closed unmerged after the byte-dominant host-visible candidate reduced tail-eight copy work but regressed the two-run average median FPS 5.167774% and median frame time 4.914525%.
+- [Issue #71](https://github.com/deucebucket/shadPS4/issues/71) closed not planned and draft [PR #72](https://github.com/deucebucket/shadPS4/pull/72) closed unmerged after copied-range barriers reduced nominal scope to 0.420–0.581% but failed neutral, confounded, and cooled reverse-order foreground replication gates.
 
 ## Current work map
 
@@ -2480,6 +2591,8 @@ Decision: **do not revive this lineage selector from its copy-counter result. Ex
 | [Per-buffer contribution PR #68](https://github.com/deucebucket/shadPS4/pull/68) | Merged | Behavior-neutral counters behind existing statistics; exact merged foreground proof |
 | [Byte-dominant host-visible issue #69](https://github.com/deucebucket/shadPS4/issues/69) | Closed; not planned | Copy work fell, but median foreground pacing regressed |
 | [Hot-buffer draft PR #70](https://github.com/deucebucket/shadPS4/pull/70) | Closed; unmerged | Correct lineage-aware prototype rejected; no selector promoted |
+| [Copied-range barrier issue #71](https://github.com/deucebucket/shadPS4/issues/71) | Closed; not planned | Scope reduction proved; repeatable gameplay benefit rejected |
+| [Copied-range barrier draft PR #72](https://github.com/deucebucket/shadPS4/pull/72) | Closed; unmerged | Correct foreground prototype retained only as negative evidence |
 
 ### RR — Really Readable rundown
 
@@ -2496,10 +2609,10 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** the lineage-aware high-byte candidate reduced measured copy work, but its two-run average lost 5.167774% median FPS and added 4.914525% median frame time.
-- **What it means:** the selector is removed, the draft is closed unmerged, and accepted source stays at `66b91bb1`. Performance remains approximately 9–10 FPS and is not playable.
-- **Why:** internal copy and queue counters are intermediate signals. They matter only if the full frame becomes faster under comparable foreground conditions.
-- **What the next test proves — Unknown:** the next diagnostic must identify which remaining wait is frame-critical under a more closely matched request mix before another residency prototype is justified.
+- **What happened — Proven:** copied-range barriers reduced nominal synchronization scope below 0.6%, but the neutral first pair and slower cooled reverse pair rejected a repeatable speedup.
+- **What it means:** the selector is absent, the draft is closed unmerged, and accepted source stays at `66b91bb1`. Performance remains approximately 7–8 FPS in the controlled windows and is not playable.
+- **Why:** the byte range named by a barrier is not the same thing as the duration of the GPU dependency it enforces. The middle pair's order/thermal/request mix made its apparent win invalid for promotion.
+- **What the next test proves — Unknown:** the next diagnostic must isolate another measured component of readback waiting and survive cooled reverse-order controls.
 
 1. Keep `ENABLE_USERFAULTFD=OFF`, synchronous completion, `512` KiB, batch limit `1`, `spin`, the normal CPU `powersave` governor, and the dedicated GPU `high` profile selected; keep sleep-queue statistics `0` at rest and enable them only for diagnostics. Require GPU activation/restoration verification and keep CPU-governor management out of the launcher.
 2. Keep `readback-write-site-window.txt=0x809b1dfe:256`; retain the 512 KiB global control. Do not select the rejected 64 KiB candidate or change the eboot sites.
@@ -2513,6 +2626,7 @@ The fork intentionally does not import one upstream ancestry commit whose commit
 10. Keep `readback-write-discard-probe.txt=off` during normal play. Do not build a broad bypass from the dominant PC alone; first prove a narrower full-overwrite shape, then run matched foreground correctness and pacing controls.
 11. Keep upstream fetch-only and route reviewed syncs through `deucebucket/shadPS4`. Source is currently zero commits behind; future ancestry changes need the same build and foreground correctness gate, separate from performance claims.
 12. Keep the host-visible selector file absent. Do not restore the rejected `0x26cf58000` lineage candidate from its lower copy counters. A successor must first isolate remaining queue/wait cost under a matched request mix, then reproduce a foreground FPS/frame-time benefit before code or profile retention.
+13. Keep the copied-range barrier selector file absent. Do not equate 0.420–0.581% barrier scope with elapsed-time savings; a future design must target a different measured wait component and pass a cooled reverse-order foreground A/B.
 
 ## How to reproduce benchmarks
 
