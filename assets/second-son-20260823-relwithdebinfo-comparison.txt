@@ -1,0 +1,35 @@
+shadPS4 Deck RelWithDebInfo build-integrity comparison
+Captured: 2026-08-23 3:20 AM CDT
+
+Scope
+- Fork: deucebucket/shadPS4
+- Issue: 95
+- Pull request: 96
+- Scene: foreground Steam/Gamescope cannery gameplay
+- The two measured binaries use different source revisions. The numbers prove a return to the expected optimized performance class and invalidate the old source comparison; they are not a flag-only A/B or source-level FPS result.
+
+Build identity
+- Exact tested source: 838714e7dd368096903bd80a24f29968ac0733f3
+- Malformed unoptimized source: e72e2894cbb05895f00a21fb17ca357875056860
+- Tested binary size: 373149056 bytes
+- Tested binary SHA-256: 60ebcb9528e8208f36522ac47d847adcf1206a761d6812f9eca97b4e779fb37b
+- CMAKE_C_FLAGS_RELWITHDEBINFO: -O2 -g -DNDEBUG
+- CMAKE_CXX_FLAGS_RELWITHDEBINFO: -O2 -g -DNDEBUG
+- Malformed candidates had both cache entries empty.
+
+Final-600 measurements
+variant,samples,mean_fps,median_fps,1pct_fps,0.1pct_fps,mean_frametime_ms,median_frametime_ms,p95_frametime_ms,p99_frametime_ms,mean_cpu_pct,mean_gpu_pct
+malformed_unoptimized,600,7.483108,1.999160,1.765290,1.553430,458.119935,500.209000,517.372600,566.479000,39.161218,8.718333
+optimized_long,600,9.985241,9.999790,8.424098,6.658325,100.747436,100.002500,116.603050,118.706740,47.850298,43.418333
+
+Foreground proof
+- 20260823-031044-fork: correct lighting/geometry/text, controller slot 0, 48000 Hz stereo, screenshots captured.
+- 20260823-031044-fork: exit 133 after X11 window destruction removed the Vulkan surface; ErrorSurfaceLostKHR is teardown-method evidence, not a runtime crash classification.
+- 20260823-031543-fork: correct lighting/geometry/text, controller slot 0, 48000 Hz stereo, cache dumped, supported Ctrl+Shift+End plus Enter quit, exit 0.
+- GPU performance level restored from high to auto and verified after both runs.
+- No emulator process remained at the completion snapshot.
+
+Decision
+- Retain the fail-closed build validator.
+- Correct the affected source-regression records.
+- Do not claim real-time playability; the settled cannery scene remains about 10 FPS.

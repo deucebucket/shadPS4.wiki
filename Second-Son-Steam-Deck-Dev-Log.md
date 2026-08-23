@@ -1,6 +1,6 @@
 # inFAMOUS Second Son — Steam Deck Dev Log
 
-Last updated: **2026-08-22**
+Last updated: **2026-08-23, 3:35 AM CDT**
 
 ## Status at a glance
 
@@ -3107,6 +3107,96 @@ Decision: **merge the off-by-default selector/counter mechanism, keep the stable
 
 Completion snapshot: issue #87 closed completed; PR #88 merged; remote topic pruned; stable source worktree and diagnostic build worktree clean at `4bea1e30`; statistics and threshold default `0`; no emulator running.
 
+## Empty optimization flags invalidated three source verdicts — issue #95 / PR #96 — 2026-08-23, 3:20 AM CDT
+
+- Audience: the Deck owner and anyone reviewing the fork's performance evidence
+- Scope: the reusable Deck build cache, issues #89/#91/#93, PRs #90/#92/#94, and the fail-closed repair in issue #95 / PR #96
+- Success condition: the normal build command repairs the existing cache, refuses bad flags before compiling, and the exact rebuilt binary reaches correct foreground gameplay with controller, audio, screenshots, recovered pacing, and a supported clean exit
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the three recent candidates that ran near 2 FPS were compiled with empty C and C++ `RelWithDebInfo` flag entries. Their source-regression conclusions were invalid. Correction comments now live on all six affected issue/PR records, and PR #94 was closed without merge.
+- **What it means:** the source changes were not proved slow. The compiler had effectively been asked to build a large debug-style executable without the expected `-O2` optimization. This is like comparing two cars after accidentally leaving one in first gear: the slow result is real, but it does not tell us which engine is better.
+- **Why it matters:** performance work becomes misleading if two binaries carrying the same build-type label were compiled differently. PR #96 now writes the exact expected flags, reads them back from CMake's generated cache, and stops before compilation if either value is missing or changed.
+- **What happens next — Unknown:** this repairs build trust, not Second Son's remaining runtime bottleneck. The corrected stationary cannery run settles near 10 FPS, so broader real-time playability remains unsolved and shad performance work stays parked after this record is merged and cleaned up.
+
+### Current state
+
+| Class | Claim | Evidence |
+|---|---|---|
+| **Proven** | All three ~2 FPS candidates had empty C and C++ `RelWithDebInfo` cache values. | Retained cache audit and correction comments on [#89](https://github.com/deucebucket/shadPS4/issues/89#issuecomment-5384868962), [#90](https://github.com/deucebucket/shadPS4/pull/90#issuecomment-5384868897), [#91](https://github.com/deucebucket/shadPS4/issues/91#issuecomment-5384869118), [#92](https://github.com/deucebucket/shadPS4/pull/92#issuecomment-5384869036), [#93](https://github.com/deucebucket/shadPS4/issues/93#issuecomment-5384869247), and [#94](https://github.com/deucebucket/shadPS4/pull/94#issuecomment-5384869201) |
+| **Proven** | The normal Deck command repaired the contaminated cache and produced an optimized-with-debug-symbols binary. | Both generated cache entries are exactly `-O2 -g -DNDEBUG`; tested binary is 373,149,056 bytes with SHA-256 `60ebcb95…` |
+| **Proven** | The exact rebuilt source reached correct foreground gameplay with controller and stereo audio, then repeated with exit 0. | Runs `20260823-031044-fork` and `20260823-031543-fork`; screenshots and logs below |
+| **Inference** | Restored compiler optimization is the leading explanation for the return to the expected performance class. | The optimized build has the expected flag/cache/binary shape, but the measured binaries use different source revisions, so this is not a flag-only A/B. |
+| **Unknown** | Whether any source boundary in #89–#94 improves or regresses Deck performance when built correctly. | Those source comparisons must be rebuilt and retested under the new guard if ever resumed. |
+
+### Permanent repair
+
+[Issue #95](https://github.com/deucebucket/shadPS4/issues/95) is closed completed. Reviewed [PR #96](https://github.com/deucebucket/shadPS4/pull/96) merged at [`3f2ae03d553cbda2336d9e720fdda5fc19c9c31f`](https://github.com/deucebucket/shadPS4/commit/3f2ae03d553cbda2336d9e720fdda5fc19c9c31f) and changes the normal Deck build path as follows:
+
+1. CMake is configured explicitly with `CMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -g -DNDEBUG` and `CMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g -DNDEBUG`.
+2. `verify_deck_cmake_cache.sh` reads the generated `CMakeCache.txt` and requires both exact entries.
+3. Compilation starts only after validation passes. Missing, empty, or drifted values fail closed.
+4. Four permanent regression tests cover the exact pass, empty C, empty C++, and `-O0` drift cases; the dedicated Deck-tools CI job passes.
+
+The PR-specific format check passes. Linux, macOS, and Windows C++ test jobs pass on the tested head. The repository-wide REUSE audit still reports older pre-existing Deck files, while existing GCC `constexpr` and macOS mixed-integer build failures remain outside this five-file build-integrity change.
+
+### Exact build identity
+
+- Exact foreground-tested source: `838714e7dd368096903bd80a24f29968ac0733f3`
+- Source branch: `build/relwithdebinfo-flags`
+- Tested binary size: 373,149,056 bytes
+- Tested binary SHA-256: `60ebcb9528e8208f36522ac47d847adcf1206a761d6812f9eca97b4e779fb37b`
+- Embedded revision: `v.0.18.0-117-g838714e7`, with no dirty suffix
+- Binary form: ELF PIE with debug information, not stripped
+- Preserved main runtime binary: 374,620,432 bytes, SHA-256 `6d926c3354bb997c65a4e9e95c1e539f091585984b7a3ecba5571967ea26a9f9`
+- Main Steam shortcut identity remained unchanged: AppID `4064678006`, launch ID `17457659104574046208`
+
+### Foreground proof
+
+![Optimized build with visible 10 FPS overlay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-hud.png)
+
+![Clean optimized foreground frame](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-clean.png)
+
+Both images show Delsin in the correctly lit fish cannery with complete geometry, shadows, tutorial text, objective, and controller prompt. The HUD frame visibly reports 10 FPS / 100.8 ms. These images prove rendering and scene reachability; they do not prove real-time playability.
+
+Run `20260823-031044-fork` registered the controller in slot 0, initialized its motion sensors, and opened the main 48,000 Hz, two-channel host output for the eight-channel guest stream. Its final 600 samples are the clean settled measurement used below.
+
+| Final-600 metric | Malformed unoptimized candidate | Corrected optimized build |
+|---|---:|---:|
+| Mean FPS | 7.483108 | **9.985241** |
+| Median FPS | 1.999160 | **9.999790** |
+| 1% FPS | 1.765290 | **8.424098** |
+| Mean frame time | 458.119935 ms | **100.747436 ms** |
+| Median frame time | 500.209000 ms | **100.002500 ms** |
+| p95 frame time | 517.372600 ms | **116.603050 ms** |
+| Mean CPU load | 39.161218% | 47.850298% |
+| Mean GPU load | 8.718333% | 43.418333% |
+
+The malformed measurement used source `e72e2894cbb05895f00a21fb17ca357875056860`; the corrected measurement used source `838714e7dd368096903bd80a24f29968ac0733f3`. The table therefore proves that the old unoptimized result cannot support a source verdict and that the guarded build returns to the expected performance class. It does **not** isolate a flag-only percentage improvement.
+
+The first run ended with status 133 because an X11 window-destroy command removed the Vulkan surface; the log then reported `ErrorSurfaceLostKHR`. That is a **teardown-method negative result**, not evidence of a spontaneous game or emulator crash.
+
+Run `20260823-031543-fork` repeated correct rendering, controller, and 48 kHz stereo proof. It used shadPS4's configured `Ctrl+Shift+End` quit hotkey, confirmed the dialog with Enter, dumped the cache, and exited **0**. Both runs verified restoration of the temporary GPU performance level from `high` to `auto`; no emulator process remained at the completion snapshot.
+
+### Published evidence
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| [HUD screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-hud.png) | 1,520,102 bytes | `31da8574bcb5cfdd9874cecf7c3fef03f423d9ae97042fb37daf4b37f2c764ea` |
+| [Clean screenshot](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-clean.png) | 3,299,634 bytes | `f3da2ca027c8dd7b0b79770d6a31e359fc4d92309996e91fe50fd5ecfee11854` |
+| [Exact comparison](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-comparison.txt) | 2,082 bytes | `6784e7434bd675ef6c9e7d13f228f12e3023aae91c492cbc0a3efb07ff9a07cb` |
+| [Long-run performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-long-performance.txt) | 1,070 bytes | `abfc177b6bb2647c3a5cf2613277803cef44da8d0e4612d31de1d5daf92aa619` |
+| [Long-run system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-long-system.txt) | 5,933 bytes | `3645b0bcff379c87bc065ceb8d72469756161a546ee65076d8f275c9130039fe` |
+| [Long-run compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-long-console.log.gz) | 37,628 bytes | `10aa3119871c4646c0cc04df9a29b5921a85567c5776f563260c63987b36b31f` |
+| [Exit-0 performance summary](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-exit0-performance.txt) | 1,067 bytes | `85875ea1c6ee1726e258be17946757f930ad97ea323e7557744fc19c20e510af` |
+| [Exit-0 system record](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-exit0-system.txt) | 5,933 bytes | `8b5348423e8114a61de369314f4a4aff1364c7c50fa19457faeca95286954fe0` |
+| [Exit-0 compressed console](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-exit0-console.log.gz) | 19,483 bytes | `07c7fe90a663c7bd10aec2e13a83da9e9bca2a6cece1282c6d91f1ce13fc1ef6` |
+
+Decision: **retain the fail-closed build guard, keep the historical source-verdict corrections, and park shad performance work.** PR #96 is merged, issue #95 is closed completed, and the topic is pruned. This is a build-integrity repair, not a new emulator optimization. The tested scene remains around 10 FPS and below real time.
+
+Completion snapshot — 2026-08-23, 3:35 AM CDT: main source is clean/synchronized at merge `3f2ae03d`; the preserved main runtime binary remains SHA-256 `6d926c33…`; the diagnostic binary is restored to SHA-256 `804e7ccd…`; GPU policy is restored to `auto`; no emulator process remains; upstream push remains disabled.
+
 ## Chronological progress
 
 ### RR — Really Readable rundown
@@ -3175,6 +3265,12 @@ Completion snapshot: issue #87 closed completed; PR #88 merged; remote topic pru
 - [Issue #84](https://github.com/deucebucket/shadPS4/issues/84) closed completed after a source-free post-readback CPU profile found `Common::SpinLock::lock` at 27.19% of sampled user cycles. Caller stacks did not identify the owning lock class, so the next gate is attribution rather than a global replacement.
 - [Issue #85](https://github.com/deucebucket/shadPS4/issues/85) closed completed and [PR #86](https://github.com/deucebucket/shadPS4/pull/86) merged off-by-default class counters at `a10baafbc01516734150e38d4e71aa07bc07cdd0`; the accepted pair attributed measured spinning to the sleep queue with effectively unchanged settled median performance.
 - [Issue #87](https://github.com/deucebucket/shadPS4/issues/87) closed completed and [PR #88](https://github.com/deucebucket/shadPS4/pull/88) merged the off-by-default sleep-queue yield selector at `4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b`; spin work and CPU load fell, but no FPS or battery win was measured.
+
+### 2026-08-23 — build-identity correction
+
+- Issues [#89](https://github.com/deucebucket/shadPS4/issues/89), [#91](https://github.com/deucebucket/shadPS4/issues/91), and [#93](https://github.com/deucebucket/shadPS4/issues/93) and PRs [#90](https://github.com/deucebucket/shadPS4/pull/90), [#92](https://github.com/deucebucket/shadPS4/pull/92), and [#94](https://github.com/deucebucket/shadPS4/pull/94) received explicit correction records after cache inspection proved their ~2 FPS candidates lacked the expected optimization flags. PR #94 closed unmerged; no source regression is claimed from the invalid comparisons.
+- [Issue #95](https://github.com/deucebucket/shadPS4/issues/95) closed completed and reviewed [PR #96](https://github.com/deucebucket/shadPS4/pull/96) merged at `3f2ae03d`, adding explicit `-O2 -g -DNDEBUG` configuration, exact post-configure cache validation, four permanent tests, and a dedicated CI job.
+- The normal build repaired the contaminated cache. Exact foreground source `838714e7` produced binary SHA-256 `60ebcb95…`, reached correct cannery gameplay with controller and 48 kHz stereo, recovered final-600 median pacing from 1.999 to 10.000 FPS, and repeated with a supported exit-0 shutdown. This is build-integrity proof, not a source optimization.
 
 ## Current work map
 
@@ -3256,6 +3352,11 @@ Completion snapshot: issue #87 closed completed; PR #88 merged; remote topic pru
 | [Spin-lock class counters PR #86](https://github.com/deucebucket/shadPS4/pull/86) | Merged | Off-by-default bounded counters; no lock behavior or performance claim |
 | [Sleep-queue bounded yield #87](https://github.com/deucebucket/shadPS4/issues/87) | Closed; completed | Large spin/CPU reduction with no FPS, playability, or battery win |
 | [Sleep-queue yield selector PR #88](https://github.com/deucebucket/shadPS4/pull/88) | Merged | Off-by-default threshold and yield counter; stable selection remains `0` |
+| [Invalid shader-sync comparison #89/#90](https://github.com/deucebucket/shadPS4/issues/89) | Corrected; closed | Empty optimization flags invalidate the source verdict; merged source remains unclassified by that run |
+| [Invalid pre-MIMG comparison #91/#92](https://github.com/deucebucket/shadPS4/issues/91) | Corrected; closed | Empty optimization flags invalidate the source verdict; no regression claim retained |
+| [Invalid pre-SSA comparison #93/#94](https://github.com/deucebucket/shadPS4/issues/93) | Corrected; closed | Comparison invalid; PR #94 closed unmerged |
+| [Fail-closed Deck build #95](https://github.com/deucebucket/shadPS4/issues/95) | Closed; completed | Normal command repairs cache; correct foreground render/controller/audio/exit evidence retained |
+| [Deck build-integrity PR #96](https://github.com/deucebucket/shadPS4/pull/96) | Merged | Exact optimization contract, four tests, dedicated CI; merge `3f2ae03d` |
 
 ### RR — Really Readable rundown
 
@@ -3295,6 +3396,7 @@ PR #16 was an earlier clean source-equivalence sync. PR #60 later merged the rem
 16. Keep command-envelope timestamps off for normal play. Measure the remaining CPU-versus-GPU gap without adding submit/wait boundaries; separate driver/timeline work from host schedule/sleep/wake latency.
 17. Keep `budget256` with phase timing `0`, then test moving camera, traversal, combat, and longer sessions. Require correct rendering, input, audio, shutdown, and repeated pacing gains before calling it a whole-game or playable result.
 18. Keep spin-lock class statistics and the sleep-queue yield threshold default `0`. Do not promote threshold 4096 from lower spin/CPU counters alone; require a separate multi-scene A/B with a user-visible FPS, playability, or battery benefit.
+19. Require the fail-closed Deck cache validator for every future local build. Do not reuse the #89–#94 source verdicts; any resumed upstream comparison must rebuild both sides under the exact optimized contract and repeat foreground proof.
 
 ## How to reproduce benchmarks
 
@@ -3324,7 +3426,7 @@ Use the fork's [`deck-second-son`](https://github.com/deucebucket/shadPS4/tree/d
 This page is a living engineering log. Each material foreground test should add:
 
 - an `RR — Really Readable rundown` answering what happened, what it means, why, and what the next test proves;
-- date, branch/commit, binary hash, and run-bundle identifier;
+- Chicago date and 12-hour local time, branch/commit, binary hash, and run-bundle identifier;
 - scene, configuration, duration, and sample count;
 - screenshot plus raw-evidence hash;
 - FPS, frame-time, utilization, thermal, and memory results available for the run;

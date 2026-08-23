@@ -1,6 +1,6 @@
 # shadPS4 Steam Deck development
 
-Last updated: **2026-08-22**
+Last updated: **2026-08-23, 3:35 AM CDT**
 
 This wiki is the evidence-first development log for the Steam Deck-focused `deucebucket/shadPS4` fork.
 
@@ -23,11 +23,22 @@ The 1,318,934-byte screenshot has SHA-256 `2f351c4cf5ece98713f5d20dc8958dc8613d8
 - **Why:** an **early submit** hands accumulated GPU work to the driver sooner but does not block the CPU. The later readback waits on smaller submitted chunks instead of first carrying the whole backlog in its current command buffer.
 - **What the next test proves — Unknown:** a separate multi-scene A/B must show a user-visible performance or battery benefit before any nonzero yield threshold is promoted; broader gameplay must still show whether the current early-submit profile generalizes.
 
+### Build-integrity correction — 2026-08-23, 3:20 AM CDT
+
+- **What happened — Proven:** three recent ~2 FPS binaries had empty C and C++ `RelWithDebInfo` optimization flags. Their source-regression verdicts were invalid and have been corrected on issues #89/#91/#93 and PRs #90/#92/#94; PR #94 closed without merge.
+- **What it means:** those runs proved malformed builds were slow, not that the tested upstream source was slow. Closed [issue #95](https://github.com/deucebucket/shadPS4/issues/95) and merged [PR #96](https://github.com/deucebucket/shadPS4/pull/96) add a permanent build guard that requires exact `-O2 -g -DNDEBUG` flags before compilation.
+- **Why:** the normal command repaired the existing cache, and exact source `838714e7` produced a 373,149,056-byte binary with SHA-256 `60ebcb95…`. Foreground proof restored settled median pacing from 1.999 to 10.000 FPS with correct rendering, controller slot 0, 48 kHz stereo audio, screenshots, and a separate exit-0 confirmation.
+- **What happens next — Unknown:** this restores trustworthy builds but does not make Second Son real-time. PR #96 is merged, issue #95 is closed completed, its topic is pruned, and shad performance work is now parked; the stationary cannery scene is still around 10 FPS.
+
+![Corrected optimized build in foreground gameplay](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260823-relwithdebinfo-hud.png)
+
+The full proof, comparison, negative teardown result, and artifacts are in the [2026-08-23 build-integrity devlog entry](Second-Son-Steam-Deck-Dev-Log#empty-optimization-flags-invalidated-three-source-verdicts--issue-95--pr-96--2026-08-23-320-am-cdt).
+
 ## Current safe source and runtime selection
 
 ### RR — Really Readable rundown
 
-- **What happened — Proven:** accepted source is merged [`4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b`](https://github.com/deucebucket/shadPS4/commit/4bea1e30498a8cdca1a63959f36ccc4d0eec9a4b). Its stable binary is 374,620,432 bytes, SHA-256 `6d926c3354bb997c65a4e9e95c1e539f091585984b7a3ecba5571967ea26a9f9`.
+- **What happened — Proven:** accepted source is merged [`3f2ae03d553cbda2336d9e720fdda5fc19c9c31f`](https://github.com/deucebucket/shadPS4/commit/3f2ae03d553cbda2336d9e720fdda5fc19c9c31f). PR #96 changes build tooling, tests, and documentation only, so the selected runtime binary remains the preserved 374,620,432-byte `4bea1e30` build with SHA-256 `6d926c3354bb997c65a4e9e95c1e539f091585984b7a3ecba5571967ea26a9f9`.
 - **What it means:** the stable profile keeps `budget256`, phase timing `0`, spin-lock statistics default `0`, and sleep-queue yield threshold default `0`. The merged selector changes nothing unless explicitly enabled.
 - **Why:** PR #86 attributed the spin storm to the sleep queue; PR #88 retained a narrowly scoped selector and yield counter after foreground testing showed large spin-work reduction without an FPS regression.
 - **What the next test proves — Unknown:** a separate multi-scene A/B must show a practical speed or battery advantage before threshold 4096 can be considered for promotion.
@@ -37,6 +48,8 @@ Issue #81 completion snapshot: issues #79/#81 are closed completed; PRs #80/#82 
 Issue #85 completion snapshot: exact feature source `808a91f6` passed selector-off/on foreground tests; merged source is `a10baafb`; the stable spin-lock statistics profile remains missing/default `0`. The feature topic was pruned after merge.
 
 Issue #87 completion snapshot: exact feature binary `3c492639…` passed four valid foreground cannery runs; exact merged stable source/binary `4bea1e30` / `6d926c33…` passed a separate foreground smoke. Both statistics and yield-threshold files remain missing/default `0`; the topic was pruned.
+
+Issue #95 completion snapshot — 2026-08-23, 3:35 AM CDT: PR #96 merged at `3f2ae03d`; issue #95 closed completed; the topic branch was deleted locally and remotely. The main source worktree is clean/synchronized at the merge while its known-good runtime binary remains byte-identical. The diagnostic binary was restored to SHA-256 `804e7ccd…`; GPU policy is `auto`; no emulator process remains.
 
 Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID `4064678006` / Steam launch ID `17457659104574046208`, executing `/home/deck/Projects/shadPS4-deck-runtime/deck_tools/run_second_son.sh` from its stable directory. The VDF backup is retained locally; no shortcut art or controller configuration required migration.
 
@@ -86,6 +99,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 - [Completed post-readback profile #84](https://github.com/deucebucket/shadPS4/issues/84) — spin-lock symbol is hot, but its owning lock class remains unknown; diagnostic only
 - [Completed spin-lock attribution #85](https://github.com/deucebucket/shadPS4/issues/85) / [merged PR #86](https://github.com/deucebucket/shadPS4/pull/86) — contention attributed to sleep queue; off-default diagnostic, no speedup claim
 - [Completed bounded-yield issue #87](https://github.com/deucebucket/shadPS4/issues/87) / [merged PR #88](https://github.com/deucebucket/shadPS4/pull/88) — large spin/CPU reduction, no FPS or battery win; stable threshold remains `0`
+- [Completed build-cache issue #95](https://github.com/deucebucket/shadPS4/issues/95) / [merged PR #96](https://github.com/deucebucket/shadPS4/pull/96) — exact optimization flags enforced and foreground-proven; invalid #89–#94 source verdicts corrected
 
 ## Snapshot
 
@@ -105,6 +119,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 | Bounded batch2 | Rejected: only 1 of 3,905 finishes eliminated (0.026%); 6.66 FPS | [Issue #33](https://github.com/deucebucket/shadPS4/issues/33) / [PR #34](https://github.com/deucebucket/shadPS4/pull/34) |
 | Runtime sync | Merged with foreground descendant proof | [PR #23](https://github.com/deucebucket/shadPS4/pull/23) |
 | Sleep-queue evidence | Merged opt-in diagnostics: 21.858% contention and 96.373% sampled hold time off CPU in the selected tail | [PR #38 review proof](https://github.com/deucebucket/shadPS4/pull/38#issuecomment-5374210075) |
+| Deck build integrity | Three empty-flags source comparisons invalidated; exact `-O2 -g -DNDEBUG` contract now tested and foreground-proven | [Issue #95](https://github.com/deucebucket/shadPS4/issues/95) / [PR #96](https://github.com/deucebucket/shadPS4/pull/96) |
 | Worker placement | CPU-3 candidate rejected: off-CPU rate −64.8%, but median FPS −13.5% | [Issue #39](https://github.com/deucebucket/shadPS4/issues/39) / [PR #40 review](https://github.com/deucebucket/shadPS4/pull/40#issuecomment-5374344030) |
 | 256 KiB readback window | Rejected: bytes −52.0%, request rate +45.6%, median FPS −13.2% | [Issue #41 result](https://github.com/deucebucket/shadPS4/issues/41#issuecomment-5374452625) |
 | Fault-site diagnosis | Merged: two dominant write sites and one repeated read site; no readback behavior change | [PR #43 review](https://github.com/deucebucket/shadPS4/pull/43#issuecomment-5374656143) |

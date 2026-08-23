@@ -59,6 +59,8 @@
 - [Merged spin-lock counters PR #86](https://github.com/deucebucket/shadPS4/pull/86)
 - [Completed bounded-yield result #87](https://github.com/deucebucket/shadPS4/issues/87)
 - [Merged bounded-yield PR #88](https://github.com/deucebucket/shadPS4/pull/88)
+- [Completed Deck-build issue #95](https://github.com/deucebucket/shadPS4/issues/95)
+- [Merged Deck-build guard PR #96](https://github.com/deucebucket/shadPS4/pull/96)
 
 ## Fork
 
