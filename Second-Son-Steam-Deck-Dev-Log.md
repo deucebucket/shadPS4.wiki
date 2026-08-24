@@ -1,6 +1,40 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 11:46 AM CDT**
+Last updated: **2026-08-24, 12:29 PM CDT**
+
+## Filtered logging removed from the GPU hot path — issue #141 / PR #139 — 2026-08-24, 12:29 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a GLIBC-versioned local probe found 255,269 and 256,727
+  `pthread_getname_np` calls in two 27-second control runs. The calls came from log arguments that
+  were evaluated even when the configured level filtered the message. Commit
+  [`1f169375`](https://github.com/deucebucket/shadPS4/commit/1f169375a180be331337fdee31d0e9048dd040b5)
+  checks `logger->should_log()` before evaluating those arguments. Both patched runs recorded only
+  1,320 calls, a 99.48% reduction against the control mean.
+- **What it means — Proven:** this was real work in Second Son's serialized GPU command lane. In
+  an A/B/A/B sequence, MangoHud's final-ten-second mean changed from 21.67 and 21.12 FPS in the
+  controls to 22.72 and 22.37 FPS in the candidates. The two-run averages are 21.395 versus 22.545
+  FPS, a replicated 5.38% improvement without lowering graphics settings.
+- **Why:** shadPS4 previously called `GetCurrentThreadName()` and formatted every message argument
+  before spdlog rejected a Debug message under an Info threshold. Second Son can reach that path
+  about 18,000–22,000 times per second while binding compressed fallback resources.
+- **Correctness proof — Proven:** all four captures exited status 0 and left the live Steam profile
+  unchanged. The exact-commit binary SHA-256 was
+  `b2daafb47298d930c75cb72100e883d4af0ad4853cdbfba65cda36a13c5f9407`; it identified branch
+  `perf/second-son-fidelity-refresh` and commit `1f169375`. The focused logging test, all 78
+  settings tests, and all 134 Deck-tool tests passed locally on Linux.
+- **What happens next — Unknown:** the gain is useful but the loaded scene still settles around
+  21–23 FPS. The next attribution gate is resource binding, buffer/texture-cache lookup and
+  synchronization, page protection, and pipeline-key lookup. Precise-readback finish time is no
+  longer large enough to explain the remaining frame.
+
+| Run | Binary behavior | Final-10 mean | Thread-name calls | Exit / live profile |
+|---|---|---:|---:|---|
+| A1 | old control | 21.67 FPS | 255,269 | 0 / unchanged |
+| B1 | logging gate | 22.72 FPS | 1,320 | 0 / unchanged |
+| A2 | old control | 21.12 FPS | 256,727 | 0 / unchanged |
+| B2 | exact `1f169375` | 22.37 FPS | 1,320 | 0 / unchanged |
 
 ## Bazzite fidelity ceiling: real 8K/120 output, fixed 1080p source — PR #139 — 2026-08-24, 11:38 AM CDT
 
