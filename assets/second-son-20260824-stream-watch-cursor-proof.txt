@@ -1,0 +1,67 @@
+inFAMOUS Second Son stream-watch cursor proof
+Captured: 2026-08-24, 6:45 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/149
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: 6c8cdfcf501620f5e2d79100b248d47b8f2307db
+
+SCOPE
+- current_watch_cursor is the count of valid watches and therefore points to the next free slot.
+- Same-tick coalescing now extends the last valid watch at cursor - 1.
+- Stream allocation, wrap, wait, scheduler tick, and Vulkan synchronization behavior are unchanged.
+- Current upstream main contains the same original off-by-one.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+EXACT BINARIES
+- Control SHA-256: 86fdc55ee668b305cc5aee768e5e7c9ce82fe04f52f36aa01ad9349c0df618cd
+- Candidate SHA-256: 3debc135b0d22f024259b672672962e53edcd61b42ca37058e72d858376f753d
+
+DUAL PROFILE ATTRIBUTION
+- Software CPU-clock control: StreamBuffer::Commit 321/2,232 GpuComm samples (14.38%).
+- Hardware CPU-cycle control: StreamBuffer::Commit 330/2,501 GpuComm samples (13.19%).
+- Hardware CPU-cycle candidate: CurrentTick atomic load 383/2,516 GpuComm samples (15.22%).
+- Hardware profiles lost zero samples.
+- Control hardware TSV SHA-256: 4ac56f7c64e71d8b6ffa8deab4cbc743708f0c4fd457e126bebd466a057e6ac3
+- Candidate hardware TSV SHA-256: 2c41fbe7bcfd56de5b832ce4a72986bff4ca6255c8087faaffce405b844a7e3d
+
+CORRECTNESS AND BUILD GATES
+- Focused stream-watch tests: 2/2 passed.
+- Combined atomic-lock and stream-watch tests: 7/7 passed.
+- Existing Deck Python suite: 142/142 passed.
+- Portable optimized Linux executable: built successfully.
+- Candidate profile: exit 0, 696 pipelines preloaded, zero graphics/compute/guest shader compiles,
+  zero cache regenerations, and live title profile unchanged.
+
+EXACT ALTERNATING WARMED BRACKET
+All four legs ran for 45 seconds, reached the same loaded 1920x1080 scene, exited status 0,
+preloaded 696 pipelines, compiled zero graphics/compute/guest shaders, regenerated no cache, and
+left the live title profile unchanged.
+
+Candidate A
+- Post-load: 29.39 FPS; mean 37.75 ms; p95 50.01 ms; 1% low 19.98 FPS.
+- Tail: 27.80 FPS; mean 37.00 ms; p95 50.00 ms; 1% low 19.99 FPS.
+
+Control A
+- Post-load: 29.18 FPS; mean 37.83 ms; p95 50.00 ms; 1% low 19.98 FPS.
+- Tail: 28.20 FPS; mean 36.34 ms; p95 50.01 ms; 1% low 19.99 FPS.
+
+Candidate B
+- Post-load: 29.20 FPS; mean 37.93 ms; p95 50.00 ms; 1% low 19.98 FPS.
+- Tail: 27.82 FPS; mean 36.98 ms; p95 50.00 ms; 1% low 19.98 FPS.
+
+Control B
+- Post-load: 29.18 FPS; mean 35.59 ms; p95 50.00 ms; 1% low 19.99 FPS.
+- Tail: 28.59 FPS; mean 35.68 ms; p95 50.00 ms; 1% low 19.99 FPS.
+
+AGGREGATE
+- Candidate/control post-load FPS: 29.295 / 29.180 (+0.3941%; neutral).
+- Candidate/control post-load mean frame time: 37.840 / 36.710 ms (+3.0782%).
+- Candidate/control tail FPS: 27.810 / 28.395 (-2.0602%).
+- Candidate/control tail mean frame time: 36.990 / 36.010 ms (+2.7215%).
+- Post-load and tail p95 frame time: effectively neutral at 50.00-50.01 ms.
+
+DECISION
+Retain the cursor correction as a bounded correctness fix because it restores the intended
+one-watch-per-command-buffer invariant and current upstream still has the defect. Do not claim a
+performance improvement. The dual profiler shows that high-frequency CurrentTick work remains,
+and the settled A/B bracket does not support a throughput gain.

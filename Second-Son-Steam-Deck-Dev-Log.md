@@ -1,6 +1,47 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 6:24 PM CDT**
+Last updated: **2026-08-24, 6:45 PM CDT**
+
+## Stream-watch cursor correction — issue #149 / PR #139 — 2026-08-24, 6:45 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** software CPU-clock and hardware CPU-cycle profiles independently put
+  `StreamBuffer::Commit` at 14.38% and 13.19% of warmed Second Son GpuComm samples. The cursor is the
+  count of valid watches and points to the next free slot, but same-tick coalescing read that free
+  slot instead of the last valid watch. Commit
+  [`6c8cdfcf`](https://github.com/deucebucket/shadPS4/commit/6c8cdfcf) restores the intended
+  one-watch-per-command-buffer invariant through a focused, standalone record helper. Current
+  upstream `main` contains the same original off-by-one.
+- **What it means — Proven:** same-tick commits extend the previous watch's upper bound, while a
+  new scheduler tick appends one watch. The focused suite passes 2/2, the combined lock/watch suite
+  passes 7/7, the existing Deck suite passes 142/142, and the portable optimized Linux executable
+  builds successfully. The exact title profile exited 0, preloaded 696 pipelines, compiled nothing,
+  regenerated no cache, lost no profiler samples, and left the live profile unchanged.
+- **Performance boundary — Proven:** the candidate moved the concentrated cycle-sampling leaf to
+  the adjacent `CurrentTick()` atomic load rather than eliminating the high-frequency path. Its
+  four-run warmed bracket averaged 29.295 versus 29.180 post-load FPS (+0.39%; neutral) and 27.810
+  versus 28.395 tail FPS (-2.06%). No performance improvement is claimed.
+- **Why — Inference:** the correction removes redundant watch records and matches the wait-loop
+  count invariant, but the per-commit scheduler tick read remains. The bracket does not justify a
+  broader scheduling change.
+- **Next / blocker — Unknown:** prove a safe way to reduce high-frequency tick/path work without
+  weakening stream-buffer reuse synchronization. Interactive traversal, combat, long-session,
+  controller/QTE, audio, game-speed, and texture activation remain open; none blocks the next
+  bounded Linux investigation.
+
+| Gate | Exact control | Cursor-corrected candidate | Result |
+|---|---:|---:|---|
+| Hardware-cycle GpuComm samples | 2,501 | 2,516 | Zero lost |
+| Concentrated stream/tick leaf | 330 (13.19%) | 383 (15.22%) | Shifted, not removed |
+| Post-load mean guest FPS | 29.180 | 29.295 | +0.39%; neutral |
+| Tail mean guest FPS | 28.395 | 27.810 | -2.06% |
+| Focused / combined / Deck tests | — | 2/2 / 7/7 / 142/142 | Passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-stream-watch-cursor-proof.txt)
+contains exact executable and profiler hashes, the four-run bracket, test gates, and claim
+boundary. It contains no owned game bytes, cache contents, save data, virtual addresses, or private
+paths. Its SHA-256 is `e89d2aeeb7f38196059c2ca150e2c49217261cf52a86a5fbd1d2bf3e35743294`.
 
 ## Atomic VMA reader lock — issue #148 / PR #139 — 2026-08-24, 6:24 PM CDT
 

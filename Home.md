@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 6:24 PM CDT**
+Last updated: **2026-08-24, 6:45 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -37,7 +37,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   [`17859ca0`](https://github.com/deucebucket/shadPS4/commit/17859ca0) addresses [issue
   #148](https://github.com/deucebucket/shadPS4/issues/148) with an atomic reader fast path for the
   memory-manager VMA lock. Exact warmed sampling reduced GpuComm `pthread_mutex_unlock` residency
-  from 17.00% to 1.57%, a 90.8% normalized reduction.
+  from 17.00% to 1.57%, a 90.8% normalized reduction. Commit
+  [`6c8cdfcf`](https://github.com/deucebucket/shadPS4/commit/6c8cdfcf) addresses [issue
+  #149](https://github.com/deucebucket/shadPS4/issues/149) by making same-tick stream-buffer commits
+  extend the last valid watch instead of reading the next free slot. The correction matches the
+  cursor/wait invariant also present on current upstream `main`.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
@@ -50,8 +54,8 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   paying for a host mutex and condition-variable protocol on every VMA reader entry and exit; the
   new atomic fast path retains exclusion and reader-first behavior without that uncontended churn.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit remain. The current atomic-lock bracket measured a neutral 27.95 versus 27.96 tail guest
-  FPS; `StreamBuffer::Commit`, resource binding, driver work, and genuinely GPU-dirty
+  exit remain. The cursor-correction bracket measured 27.810 versus 28.395 tail guest FPS and does
+  not support a performance claim. High-frequency scheduler-tick reads, resource binding, driver work, and genuinely GPU-dirty
   synchronization are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
   `userfaultfd` backend: it froze before guest buffer registration while the safe control reached
   frames and exited 0. A follow-up default-off CPU-hot-page prototype was also rejected after its
@@ -86,13 +90,18 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 ### Current limits and open work
 
 - **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, 2 focused
-  image-transition-cache tests, and 5 focused atomic-lock tests locally on Linux. The exact logging-fix binary reduced filtered
+  image-transition-cache tests, 5 focused atomic-lock tests, and 2 focused stream-watch tests locally
+  on Linux. The exact logging-fix binary reduced filtered
   thread-name calls by 99.48%; the project-local cache preloads 633 pipelines with zero guest
   compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
   issue #144 reduces mutex-unlock top-PC residency from 20/80 to 13/80 while raising the measured
   scene to 27.1262 guest FPS. Issue #148 then reduces exact warmed GpuComm
   `pthread_mutex_unlock` residency from 17.00% to 1.57%. Its alternating bracket improved
   post-load guest FPS by 1.24%, while the settled tail remained neutral.
+- **Proven:** issue #149 corrects an upstream stream-watch cursor off-by-one and passes every local
+  correctness/build gate. Its concentrated profiler leaf shifted to the adjacent scheduler-tick
+  load, and its bracket measured +0.39% post-load but -2.06% tail FPS. It is retained as a bounded
+  correctness fix with no performance claim.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue
