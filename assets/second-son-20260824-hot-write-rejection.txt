@@ -1,0 +1,68 @@
+inFAMOUS Second Son CPU-hot write-page rejection receipt
+Recorded: 2026-08-24, 3:35 PM CDT
+
+Hypothesis
+----------
+Pages that fault on CPU writes every frame might safely remain writable and conservatively
+CPU-dirty during GPU-read-only use, replacing repeated protection/fault cycles with uploads.
+
+Prototype guardrails
+--------------------
+- Default threshold 0 retained current behavior.
+- Same executable selected threshold 0 or 4 through an environment value.
+- Promotion counted protected CPU write faults per 4 KiB tracker page.
+- GPU-written uses cleared CPU-dirty state and restored normal watcher behavior.
+- GPU-dirty readbacks were unchanged.
+- No title or guest address was hardcoded.
+
+Exact experimental binary
+-------------------------
+SHA-256: 32b212d79abfd38b38ee21e1920b3807080b65f716347906ae798579a2368d13
+
+Matched runtime conditions
+--------------------------
+- Bazzite desktop, Ryzen 7 5800XT, RTX 3090
+- Second Son CUSA00223 01.00
+- 2560x1440 Mailbox output; 1920x1080 guest source
+- Precise readbacks; early-submit budget 128
+- Identical isolated save/profile and 633-entry warm cache
+- Zero graphics-pipeline, compute-pipeline, or guest-shader compiles in both legs
+
+Control, threshold 0
+--------------------
+Cadence samples: 38
+Zero-FPS cadence samples: 0
+Aligned final-15 mean: 26.388133 guest FPS
+Exit: 0
+
+Candidate, threshold 4
+----------------------
+Startup and initial guest frames: reached
+Consecutive zero-FPS cadence samples after load transition: 14
+Aligned final-15 mean: 3.410533 guest FPS
+Exit: 0 through bounded IPC shutdown
+
+Decision
+--------
+Reject. Keeping repeatedly CPU-written pages writable/always-dirty is not behaviorally
+equivalent for this workload. The title stops advancing after the load transition. No
+performance interpretation, second pair, or profile promotion is valid.
+
+Source/deployment boundary
+--------------------------
+The prototype source was removed without a commit. It was not pushed to the performance
+branch, installed into Steam, or proposed upstream. The accepted signal-tracking path and
+Steam runtime remain unchanged.
+
+Evidence boundary
+-----------------
+Proven: threshold 4 causes a repeatable long zero-guest-flip interval in the bounded run.
+Proven: threshold 0 reaches the same scene and sustains roughly 25-28 guest FPS.
+Inference: the removed write faults carry required state-transition/synchronization behavior
+that conservative dirty retention did not reproduce.
+Unknown: the exact missing transition; this rejection did not weaken tracking to diagnose it.
+
+Privacy/copyright boundary
+--------------------------
+This receipt contains no owned game bytes, cache contents, save data, guest addresses,
+virtual addresses, controller identity, or private filesystem paths.

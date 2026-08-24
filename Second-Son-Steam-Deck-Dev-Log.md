@@ -1,6 +1,60 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 3:19 PM CDT**
+Last updated: **2026-08-24, 3:35 PM CDT**
+
+## CPU-hot write-page retention rejected — issue #145 — 2026-08-24, 3:35 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** after the page-protection census identified repeated write-watcher
+  churn, a default-off prototype counted real protected CPU write faults per tracker page. At
+  threshold 4 it retained promoted pages as writable and conservatively CPU-dirty only during
+  GPU-read-only use; GPU-written uses restored the old watcher path first.
+- **What it means — Proven:** the shortcut is incorrect for Second Son. The exact same executable's
+  threshold-0 control reached the crash-site scene, produced 38 cadence intervals with no zero-FPS
+  interval, averaged 26.388133 guest FPS over its final 15 intervals, and exited 0. Threshold 4
+  started normally but then produced 14 consecutive 0-FPS intervals after the load transition;
+  its final-15 mean collapsed to 3.410533 FPS.
+- **Why — Inference:** those recurring write faults carry required transition or synchronization
+  behavior beyond merely discovering CPU-dirty bytes. Conservatively re-uploading retained pages
+  did not reproduce that behavior. The experiment proves the missing equivalence, not the exact
+  omitted transition.
+- **Correctness boundary — Proven:** both runs used the same 633-entry warm cache with zero guest
+  pipeline/shader compiles, the same isolated save/profile, 1440p host output, 1080p guest source,
+  Precise readbacks, and budget 128. The candidate's clean process exit only proves IPC teardown;
+  it does not excuse the stopped guest.
+- **Decision — Proven:** reject and remove the prototype without commit. Nothing was pushed to the
+  branch, installed into Steam, or proposed upstream. [Issue
+  #145](https://github.com/deucebucket/shadPS4/issues/145) is closed not planned.
+- **Next / blocker — Unknown:** safe performance work must preserve every current page transition.
+  Further work should attribute the remaining mutex/driver cost or reduce work above the tracker,
+  rather than suppressing faults. There is no blocker to those read-only probes.
+
+| Matched gate | Threshold 0 control | Threshold 4 candidate |
+|---|---:|---:|
+| Exact binary SHA-256 | `32b212d7…8d13` | `32b212d7…8d13` |
+| Warm pipelines / new guest compiles | 633 / 0 | 633 / 0 |
+| Cadence samples | 38 | 26 |
+| Zero-FPS intervals | 0 | 14 consecutive |
+| Final-15 mean guest FPS | 26.388133 | 3.410533 |
+| Exit | 0 | 0 after frozen guest |
+| Decision | retain current behavior | reject |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-hot-write-rejection.txt)
+records the mechanism, exact hash, matched inputs, guest-cadence failure, decision, and claim
+boundary. Its SHA-256 is
+`db5da613e45601c19ca0cd66a17cad97363abf7ea5f135326b9dd1e4ad6cb412`. It contains no owned
+game bytes, cache contents, saves, addresses, or private filesystem paths.
+
+## Build-process correction — 2026-08-24, 3:35 PM CDT
+
+- **What happened — Proven:** cleaning one generated revision object through Ninja expanded across
+  the executable's dependency graph and triggered a full local rebuild.
+- **What it means:** this was unnecessary build work, not a source or runtime regression. The build
+  remained inside the 6 GiB bounded scope, and no emulator or second heavy job ran concurrently.
+- **Correction:** do not use target-graph `ninja -t clean` for revision-stamp refreshes in this
+  worktree. Preserve a known-good binary and use a narrow rebuild strategy that does not traverse
+  dependency outputs.
 
 ## Bazzite confirms Linux `userfaultfd` rejection — issue #28 — 2026-08-24, 3:19 PM CDT
 
