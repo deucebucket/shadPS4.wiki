@@ -1,6 +1,6 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 11:38 AM CDT**
+Last updated: **2026-08-24, 11:46 AM CDT**
 
 ## Bazzite fidelity ceiling: real 8K/120 output, fixed 1080p source — PR #139 — 2026-08-24, 11:38 AM CDT
 
@@ -17,9 +17,13 @@ Last updated: **2026-08-24, 11:38 AM CDT**
 - **Why:** requested guest-display metadata, the title's actual registered buffers, the Vulkan
   swapchain, and the post-scale screenshot are now separate evidence. Requests labelled 720p and
   1080p both produced the same 1920×1080 pre-scale game image.
+- **Clean capture exit — Proven:** [issue #140](https://github.com/deucebucket/shadPS4/issues/140)
+  changes bounded runs to send shadPS4 `STOP` before removing Gamescope's nested surface. A
+  35-second post-load run captured both image modes, exited status 0, closed play time/cache
+  normally, avoided the Vulkan assertion, left no processes, and left the live profile unchanged.
 - **What happens next — Unknown:** find and guard the game's real allocation/resolution path, test
-  the v1.00 motion-blur candidate, attribute the approximately 20 FPS slow phase, fix graceful
-  Gamescope teardown, and complete interactive controller/touch/QTE/audio/game-speed coverage.
+  the v1.00 motion-blur candidate, attribute the approximately 20 FPS slow phase, and complete
+  interactive controller/touch/QTE/audio/game-speed plus normal user-exit coverage.
 
 ![8K FSR+RCAS post-scale proof reduced to the 1440p host display](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-8k60-fsr-rcas-proof.png)
 
@@ -49,15 +53,16 @@ directional sharpness measure, not a claim that FSR invents source detail.
 ### Current boundary
 
 - **Proven:** exact output extents and refresh, title-owned 1920×1080 buffer registration, warm
-  cache, timed screenshots, resource headroom, and live-profile isolation.
+  cache, timed screenshots, resource headroom, live-profile isolation, and graceful bounded
+  capture exit.
 - **Inference:** the loaded slow phase is not simple RTX 3090 saturation; real higher-resolution
   rendering needs a title patch/hook rather than another shadPS4 window-size override.
 - **Unknown:** moving-image quality, controller/touch/QTE timing, audio, game speed, combat,
-  cutscenes, longer sessions, motion-blur-patch quality, and clean exit.
+  cutscenes, longer sessions, motion-blur-patch quality, and normal user-requested exit.
 
-Every bounded Gamescope run currently records `ErrorSurfaceLostKHR` only after the timeout removes
-the nested surface. This does not invalidate the completed captures, but it blocks clean-exit
-acceptance. No 4K, 8K, or 120 Hz setting has been promoted to the normal Steam profile.
+The earlier `ErrorSurfaceLostKHR` occurred because `timeout` removed Gamescope's surface before the
+emulator finished. The issue #140 candidate now asks shadPS4 to exit first and retains an outer
+15-second fail-safe. No 4K, 8K, or 120 Hz setting has been promoted to the normal Steam profile.
 
 ## Bazzite readback-budget integration merged — PR #138 — 2026-08-24, 10:45 AM CDT
 
