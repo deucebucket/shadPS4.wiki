@@ -1,6 +1,53 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 2:44 PM CDT**
+Last updated: **2026-08-24, 3:19 PM CDT**
+
+## Bazzite confirms Linux `userfaultfd` rejection — issue #28 — 2026-08-24, 3:19 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** profiling the accepted 27.1-FPS candidate found the page manager
+  repeatedly toggling 20 exact large memory ranges. That justified one isolated build of shadPS4's
+  existing optional Linux `userfaultfd` backend. A missing standard syscall-number header was fixed
+  locally only long enough to build and evaluate the dormant path.
+- **What it means — Proven:** the backend is not a viable shortcut on this Bazzite desktop. The
+  exact UFFD candidate preloaded all 633 pipelines but never reached the title's 1920×1080 buffer
+  attribute call, buffer registration, or a guest cadence event. It produced only four idle
+  compositor samples over 0.40 seconds at 0% GPU and exited through the outer timeout with status
+  124.
+- **Why — Inference:** this matches the earlier Steam Deck rejection in direction. The optional
+  backend tracks write-protection faults, while Second Son's Precise readback path also relies on
+  read watchers. This run proves the startup failure, but it does not by itself locate the exact
+  kernel wait or establish that missing read tracking is the only cause.
+- **Control proof — Proven:** the byte-identical accepted signal-tracking control used the same
+  isolated save/profile, 1440p host output, 1080p guest source, budget 128, and warm cache. It
+  preloaded 633 pipelines with zero guest compilation, registered two guest buffers, emitted 13
+  cadence intervals—including 60.009, 57.039, and 36.399 FPS through startup/load—and exited
+  cleanly with status 0.
+- **Decision — Proven:** keep `ENABLE_USERFAULTFD=OFF`. The experimental executable was never
+  installed into Steam, the normal build tree was rebuilt with the flag off, and the temporary
+  header change was removed from the performance branch.
+- **Next / blocker — Unknown:** a future page-fault backend would need equivalent read and write
+  watcher semantics plus clean launch/load/exit proof before performance measurement. The current
+  lane instead returns to the remaining mutex, resource-binding, and driver work. There is no
+  blocker to continuing those bounded Linux experiments.
+
+| Matched gate | UFFD candidate | Safe control |
+|---|---:|---:|
+| Binary SHA-256 | `a4e90a1c…886f2` | `02b2b43c…bdd26` |
+| Warm pipelines / new guest compiles | 633 / 0 | 633 / 0 |
+| Guest buffer registration | none | 2 × 1920×1080 |
+| Guest cadence samples | 0 | 13 |
+| Runtime samples | 4 idle samples / 0.40 s | 133 samples / 13.31 s |
+| Exit | 124 timeout | 0 clean |
+| Decision | reject | retain |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-userfaultfd-bazzite-rejection.txt)
+contains the exact hashes, matched conditions, runtime milestones, decision, and claim boundary.
+Its SHA-256 is `33a13c95f01b2ef016cabfc34e286c64e648a4a26b153a4ce4f7a6b8ea590be7`.
+It contains no owned game bytes, cache contents, saves, virtual addresses, or private filesystem
+paths. The Bazzite evidence was also appended to [issue
+#28](https://github.com/deucebucket/shadPS4/issues/28#issuecomment-5400836386).
 
 ## Persistent clean-read reuse — issue #144 / PR #139 — 2026-08-24, 2:44 PM CDT
 

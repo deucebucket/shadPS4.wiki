@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 2:44 PM CDT**
+Last updated: **2026-08-24, 3:19 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -41,9 +41,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   reuse removes that copy without weakening dirty or write paths.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
   exit remain. The current exact candidate measures about 27.1 guest FPS in the unattended scene;
-  page protection, remaining mutex traffic, resource binding, driver work, and genuinely GPU-dirty
-  synchronization are the next attribution gates. 120 FPS and 8K remain aspirational stress
-  targets, not measured gameplay claims.
+  remaining mutex traffic, resource binding, driver work, and genuinely GPU-dirty synchronization
+  are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
+  `userfaultfd` backend: it froze before guest buffer registration while the safe control reached
+  frames and exited 0. 120 FPS and 8K remain aspirational stress targets, not measured gameplay
+  claims.
 
 ![Exact final partial-image transition cache proof at 24 FPS](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-image-transition-cache-proof.png)
 
@@ -74,6 +76,10 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
   issue #144 reduces mutex-unlock top-PC residency from 20/80 to 13/80 while raising the measured
   scene to 27.1262 guest FPS.
+- **Proven:** the existing optional Linux `userfaultfd` backend is rejected on Bazzite as well as
+  Steam Deck. The desktop candidate preloaded all 633 pipelines but produced zero guest cadence
+  samples and timed out with status 124; its matched signal-tracking control registered 1920×1080
+  buffers, produced 13 cadence samples, and exited 0. `ENABLE_USERFAULTFD` remains off.
 - **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
   coverage still needs explicit user-path validation.
 - **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
@@ -88,7 +94,7 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   completeness, and safe modding—not merely reaching gameplay.
 
 Full measurements and decision history are in the [Second Son Dev
-Log](Second-Son-Steam-Deck-Dev-Log#persistent-clean-read-reuse--issue-144--pr-139--2026-08-24-244-pm-cdt).
+Log](Second-Son-Steam-Deck-Dev-Log#bazzite-confirms-linux-userfaultfd-rejection--issue-28--2026-08-24-319-pm-cdt).
 
 ## Historical Steam Deck status
 

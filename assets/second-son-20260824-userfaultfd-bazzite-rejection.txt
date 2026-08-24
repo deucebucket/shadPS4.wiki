@@ -1,0 +1,60 @@
+inFAMOUS Second Son Bazzite userfaultfd rejection receipt
+Recorded: 2026-08-24, 3:19 PM CDT
+
+Purpose
+-------
+Evaluate shadPS4's existing optional Linux userfaultfd page-tracking backend on the
+Bazzite desktop after local profiling showed repeated large page-protection toggles.
+
+Matched conditions
+------------------
+- Bazzite desktop, Ryzen 7 5800XT, RTX 3090
+- Second Son CUSA00223 01.00
+- 2560x1440 Mailbox host output
+- 1920x1080 guest source
+- Precise readbacks, independent early-submit budget 128
+- Identical isolated save/profile and 633-entry warmed pipeline cache
+- 15-second requested capture with a 15-second shutdown grace
+- No graphics-pipeline, compute-pipeline, or guest-shader compilation in either run
+
+Experimental userfaultfd candidate
+----------------------------------
+SHA-256: a4e90a1c8c10d289db9f6e148fd23e2d4d8c0705f3091e26e3516fbb821886f2
+Pipeline preload: 633
+Guest buffer attribute call: absent
+Guest buffer registration: absent
+Guest cadence samples: 0
+MangoHud samples: 4 over 0.40 seconds, 0% GPU load (idle compositor only)
+Exit: 124, outer timeout
+
+Safe signal-tracking control
+----------------------------
+SHA-256: 02b2b43cf7e59c70d0d1259f521292e0d84f35dbc1fdce7d33a76cbb1b3bdd26
+Pipeline preload: 633
+Guest buffer attribute: 1920x1080 A8R8G8B8Srgb
+Guest buffer registration: 2 buffers
+Guest cadence samples: 13
+Representative cadence: 60.009, 57.039, and 36.399 guest FPS during startup/load
+MangoHud samples: 133 over 13.31 seconds
+Exit: 0, clean IPC shutdown
+
+Decision
+--------
+Reject userfaultfd for Second Son on this Bazzite system. The candidate freezes before
+guest buffer registration and does not provide a measurable gameplay phase. Keep
+ENABLE_USERFAULTFD=OFF. No experimental binary was deployed to Steam and the temporary
+syscall-header build fix was removed from the performance branch.
+
+Evidence boundary
+-----------------
+Proven: the existing optional backend fails this matched Bazzite startup gate.
+Proven: the safe control reaches guest frames and exits cleanly under identical inputs.
+Inference: the failure is consistent with the backend's incomplete read-watch semantics
+and prior Steam Deck rejection, but this capture alone does not identify the exact wait.
+Unknown: whether a future backend implementing both read and write watchers could improve
+Second Son after separately fixing startup and shutdown behavior.
+
+Privacy/copyright boundary
+--------------------------
+This receipt contains no owned game bytes, shader/pipeline cache contents, save data,
+virtual addresses, controller identity, or private filesystem paths.
