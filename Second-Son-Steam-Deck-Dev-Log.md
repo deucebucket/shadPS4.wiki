@@ -1,6 +1,71 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 9:30 AM CDT**
+Last updated: **2026-08-24, 10:45 AM CDT**
+
+## Bazzite readback-budget integration merged — PR #138 — 2026-08-24, 10:45 AM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** [PR #138](https://github.com/deucebucket/shadPS4/pull/138)
+  promoted the measured 128-operation Precise-readback submit budget into the normal settings
+  system and selected it only for the checked-in CUSA00223 Bazzite profile. The global default
+  remains disabled, and an explicit environment value remains available for controlled A/B runs.
+- **What it means:** the performance win is now reviewed and merged on
+  `second-son/perfect-bazzite`, not dependent on a one-off shell environment. The same complete
+  Linux executable loaded the same save with a warm 638-pipeline cache for both sides of the final
+  comparison.
+- **Why:** a Precise readback otherwise waits behind a large amount of earlier recorded Vulkan
+  work. Submitting every 128 completed guest draw/dispatch operations lets that work start sooner
+  without removing the readback, changing resolution, or lowering image quality.
+- **What happens next — Unknown:** the remaining loaded-game frame time is still roughly 62 ms in
+  this scene. Traversal, combat, longer sessions, every controller/QTE path, audio, and an exact
+  clean user exit are still required. Issue #137 owns the controlled 720p/1080p/1440p/4K/8K and
+  high-refresh matrix; 8K/120 FPS remain stress directions, not achieved results.
+
+### Merge, build, and review proof
+
+- Integration merge: [`8086ffb4`](https://github.com/deucebucket/shadPS4/commit/8086ffb4fe03d52597a85c5c0b4c69101b47ccdd).
+- Feature commits: `9009b162`, `596323c4`, and review follow-up `eac734a2`.
+- Review: approved with no blocking findings; environment-over-config precedence was clarified in
+  the review follow-up.
+- Build: coherent optimized Linux graph completed all 2,284 actions and linked a complete ELF
+  against Fedora runtime libraries.
+- Tests: 2/2 focused budget-setting tests, 76/76 complete settings tests, and 131/131 Second Son
+  `deck_tools` tests passed. The PR-scoped clang-format-19 and Deck build-tools checks passed.
+- Repository-wide REUSE remains red because 17 older files on the integration base lack metadata;
+  this is recorded as existing repository debt, not represented as a passing check.
+
+### Exact warm-cache comparison
+
+Both 75-second runs used the same staged executable, isolated copy of the same live save/profile,
+and the same warmed cache. Each preloaded 638 pipelines, compiled zero graphics/compute pipelines
+and zero shaders, kept Precise readbacks enabled, and left the live Steam profile byte-for-byte
+unchanged.
+
+| Metric | Explicit budget 0 | Title-profile budget 128 | Change |
+|---|---:|---:|---:|
+| Post-load mean FPS | 13.02 | 17.59 | +35.1% |
+| Tail mean FPS | 12.58 | 16.32 | +29.7% |
+| Post-load mean frame time | 87.61 ms | 62.32 ms | −28.9% |
+
+The public [plain-text receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-readback-title-profile-final.txt)
+records the executable hash, run stamps, cache/compiler gates, metrics, and claim boundaries without
+including owned game data.
+
+The title-profile log records `Game-specific config used: true`, `GPU readbacksMode: 2`, and
+`GPU readbackWorkSubmitBudget: 128`. The benchmark used the current heavier save location, so its
+absolute FPS is lower than the earlier crash-site/cannery calibration; the paired delta, not a
+cross-scene absolute number, is the valid claim.
+
+### Current boundary
+
+- **Proven:** the optimized source graph, settings behavior, title resolution, cache state, runtime
+  configuration, matched performance delta, timeout shutdown, and live-profile isolation.
+- **Inference:** earlier fully rendered proof plus unchanged quality settings makes a new visual
+  regression unlikely, but this pair did not produce a new exact-candidate screenshot.
+- **Unknown:** full-session visuals, user-driven traversal/combat, all spray/swipe/QTE states,
+  subjective audio, clean in-game exit, meaningful texture replacement, owned v1.05+ behavior,
+  native 1080p sharpness, and safe high-refresh behavior.
 
 ## Bazzite desktop integration milestone — 2026-08-24, 9:30 AM CDT
 

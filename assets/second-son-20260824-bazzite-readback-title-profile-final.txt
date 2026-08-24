@@ -1,0 +1,49 @@
+inFAMOUS Second Son Bazzite title-profile readback-budget receipt
+Recorded: 2026-08-24 CDT
+Host: Bazzite, Ryzen 7 5800XT, RTX 3090 24 GB, 63 GB RAM
+Title: CUSA00223 v1.00
+
+Integration
+PR: https://github.com/deucebucket/shadPS4/pull/138
+Functional commit: 9009b1625d747da8b5b67406fc90938538e2df46
+Review follow-up: eac734a2
+Integration merge: 8086ffb4fe03d52597a85c5c0b4c69101b47ccdd
+Tested executable SHA-256: f8ff351b2f36e462ebd7f78ea6bb910f04027112048834ea97fa42e8a532240b
+
+Common gates
+- Same complete staged optimized Linux executable
+- Same isolated copy of the live save and title profile
+- Same warmed cache
+- Precise readbacks enabled (mode 2)
+- 638 pipelines preloaded
+- 0 graphics pipeline compiles
+- 0 compute pipeline compiles
+- 0 shader compiles
+- Live Steam profile unchanged
+- 75-second bounded run; post-load starts at 15 seconds; tail is final 10 seconds
+
+Control: explicit work-submit budget 0
+Run stamp: 20260824-103545-4104458
+Post-load mean FPS: 13.02
+Tail mean FPS: 12.58
+Post-load mean frame time: 87.61 ms
+
+Candidate: title-profile work-submit budget 128
+Run stamp: 20260824-103342-4066385
+Game-specific config used: true
+GPU readbacksMode: 2
+GPU readbackWorkSubmitBudget: 128
+Post-load mean FPS: 17.59
+Tail mean FPS: 16.32
+Post-load mean frame time: 62.32 ms
+
+Matched delta
+Post-load mean FPS: +35.1%
+Tail mean FPS: +29.7%
+Post-load mean frame time: -28.9%
+
+Boundaries
+- No resolution, readback-correctness, or image-quality setting changed between the pair.
+- Absolute FPS is specific to this loaded save location and must not be compared directly with a different scene.
+- This receipt does not prove every visual, traversal, combat, QTE, audio, or clean user-exit path.
+- 8K and 120 FPS remain stress directions, not achieved results.

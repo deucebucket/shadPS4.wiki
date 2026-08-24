@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 9:30 AM CDT**
+Last updated: **2026-08-24, 10:45 AM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -18,17 +18,19 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   title's stale pipeline cache regenerate safely; a warm run then preloaded 636 pipelines and
   compiled zero graphics, compute, or guest shaders during the measured gameplay phase. [PR
   #135](https://github.com/deucebucket/shadPS4/pull/135) adds phase-aware MangoHud summaries so
-  startup is not mistaken for gameplay.
+  startup is not mistaken for gameplay. Reviewed [PR
+  #138](https://github.com/deucebucket/shadPS4/pull/138) then merged the 128-operation budget as a
+  CUSA00223-only setting at integration commit `8086ffb4`.
 - **What it means:** the desktop path is visually correct in the captured scene, has a warm cache,
-  and now has trustworthy post-load performance evidence. This is a meaningful platform milestone,
-  not a claim that the game is flawless.
+  and now applies the measured readback improvement through the normal title profile. This is a
+  meaningful platform milestone, not a claim that the game is flawless.
 - **Why:** the current dominant cost is not shader compilation or the readback copy itself. A
   Precise-readback request can inherit a large command-buffer backlog. Submitting accumulated work
   earlier, without waiting, reduces the later completion stall.
-- **What happens next — Unknown:** the current 128-operation candidate must survive a complete
-  optimized build, visual A/B, moving traversal, combat, long-session, input/QTE, and exit testing.
-  120 FPS and 8K are aspirational stress targets, not measured claims. The immediate gate is to
-  exceed the current ~20 FPS tail without sacrificing correctness or fidelity.
+- **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
+  exit, and a fresh exact-candidate screenshot remain. Issue #137 owns the native-resolution,
+  scaling, 4K/8K, and high-refresh matrix. 120 FPS and 8K are aspirational stress targets, not
+  measured claims.
 
 ![Bazzite compressed-1D render proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-compressed-1d-proof.png)
 
@@ -37,21 +39,23 @@ This 4,969,832-byte 1920×1080 screenshot has SHA-256
 rendering fallback in the shown crash-site scene. It is **not** visual proof for the later
 readback-budget candidate.
 
-| Post-load comparison | Budget 0 control | Budget 128 candidate | Change |
+| Final matched warm run | Budget 0 control | Title-profile budget 128 | Change |
 |---|---:|---:|---:|
-| Mean FPS | 18.10 | 21.98 | +21.4% |
-| Tail FPS | 16.23 | 20.35 | +25.4% |
-| Median slow-phase frame time | 66.65 ms | 49.99 ms | −25.0% |
+| Post-load mean FPS | 13.02 | 17.59 | +35.1% |
+| Tail mean FPS | 12.58 | 16.32 | +29.7% |
+| Post-load mean frame time | 87.61 ms | 62.32 ms | −28.9% |
 
-The diagnostics-off matched comparison used the same warm 636-pipeline state and recorded zero
-runtime shader compiles. Instrumented calibration also tested budgets 64, 128, and 256; budget 128
-kept the same FPS tier as 64 while requiring fewer than half as many early submits. [Issue
-#136](https://github.com/deucebucket/shadPS4/issues/136) tracks implementation and acceptance.
+The final 75-second pair used the same complete executable, loaded save, isolated profile, and warm
+638-pipeline state; both runs compiled zero shaders or pipelines and left the live Steam profile
+unchanged. The title log proves Precise readbacks and the per-game value 128 were active. The lower
+absolute FPS reflects a heavier save location, so only the matched delta is compared. [Issue
+#136](https://github.com/deucebucket/shadPS4/issues/136) retains the remaining interactive gates.
 
 ### Current limits and open work
 
-- **Proven:** the last-known-good merged runtime has been restored after a partial object-only link
-  exposed an ABI mismatch; that partial binary is not being used or presented as a source verdict.
+- **Proven:** the shared-settings implementation passed a coherent 2,284-action optimized Linux
+  build, 76 settings tests, 131 `deck_tools` tests, PR-scoped clang-format, and review with no
+  blocking findings.
 - **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
   coverage still needs explicit user-path validation.
 - **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
@@ -66,7 +70,7 @@ kept the same FPS tier as 64 while requiring fewer than half as many early submi
   completeness, and safe modding—not merely reaching gameplay.
 
 Full measurements and decision history are in the [Second Son Dev
-Log](Second-Son-Steam-Deck-Dev-Log#bazzite-desktop-integration-milestone--2026-08-24-930-am-cdt).
+Log](Second-Son-Steam-Deck-Dev-Log#bazzite-readback-budget-integration-merged--pr-138--2026-08-24-1045-am-cdt).
 
 ## Historical Steam Deck status
 
