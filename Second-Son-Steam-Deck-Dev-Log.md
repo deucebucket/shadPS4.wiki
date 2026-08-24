@@ -1,6 +1,63 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 10:45 AM CDT**
+Last updated: **2026-08-24, 11:38 AM CDT**
+
+## Bazzite fidelity ceiling: real 8K/120 output, fixed 1080p source — PR #139 — 2026-08-24, 11:38 AM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** draft [PR #139](https://github.com/deucebucket/shadPS4/pull/139)
+  created exact 1440p, 4K, and 8K Vulkan swapchains, captured pre-scale and post-scale images
+  without desktop focus, and measured host vblanks separately from unique guest flips. The
+  optimized 8K/120 stress run peaked at 10.51 GB VRAM and 50% GPU load on the RTX 3090.
+- **What it means:** the PC can afford 4K/120 and even 8K/120 output, but Second Son explicitly
+  registers a 1920×1080 game buffer. After the save loads, this unattended crash-site scene settles
+  near 18–20 unique guest flips/s at both 60 and 120 Hz. Larger/faster output is not native
+  4K/8K or 120 FPS gameplay.
+- **Why:** requested guest-display metadata, the title's actual registered buffers, the Vulkan
+  swapchain, and the post-scale screenshot are now separate evidence. Requests labelled 720p and
+  1080p both produced the same 1920×1080 pre-scale game image.
+- **What happens next — Unknown:** find and guard the game's real allocation/resolution path, test
+  the v1.00 motion-blur candidate, attribute the approximately 20 FPS slow phase, fix graceful
+  Gamescope teardown, and complete interactive controller/touch/QTE/audio/game-speed coverage.
+
+![8K FSR+RCAS post-scale proof reduced to the 1440p host display](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-8k60-fsr-rcas-proof.png)
+
+- Original post-scale capture: 7680×4320, SHA-256
+  `f20693c4aa13cec2b5f48b2561d406b54f1bbf2eaed1f14714c4ea7b7f7a1e26`.
+- Published 2560×1440 proof image: SHA-256
+  `70cda11323637556b7b44d6140d97df4037ee31bf88b38089109e7f0f3f60c7b`.
+- Exact tested executable: SHA-256
+  `0d0741b6d2bf337db576e762f8008494cbff4bf0f0b5099bf565e4b87aa9190c` at
+  [`fd44306c`](https://github.com/deucebucket/shadPS4/commit/fd44306c2f9fd19dd167a363966f002ac2dde4ff).
+
+### Measured ceiling
+
+| Profile | Actual game buffer | Actual swapchain | Host refresh | Loaded guest flips | Peak VRAM | Peak GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| 1440p/60 FSR+RCAS | 1920×1080 | 2560×1440 | 60 Hz | about 20 FPS | 6.88 GB | 64% |
+| 4K/60 FSR+RCAS | 1920×1080 | 3840×2160 | 60 Hz | about 19–20 FPS | 7.55 GB | 62% |
+| 4K/120 FSR+RCAS | 1920×1080 | 3840×2160 | 120 Hz | about 19–20 FPS | 7.58 GB | 40% |
+| 8K/60 FSR+RCAS | 1920×1080 | 7680×4320 | 60 Hz | about 18–19 FPS | 10.38 GB | 46% |
+| 8K/120 FSR+RCAS | 1920×1080 | 7680×4320 | 120 Hz | about 18–19 FPS | 10.51 GB | 50% |
+
+All FSR-on runs preloaded 636 pipelines and compiled zero runtime graphics, compute, or guest
+shaders. A matched-camera 8K/60 plain-scaler control retained about 1.3–2.1% less grayscale edge
+energy across four static-heavy crops after reduction to the 2560×1440 host display. This is a
+directional sharpness measure, not a claim that FSR invents source detail.
+
+### Current boundary
+
+- **Proven:** exact output extents and refresh, title-owned 1920×1080 buffer registration, warm
+  cache, timed screenshots, resource headroom, and live-profile isolation.
+- **Inference:** the loaded slow phase is not simple RTX 3090 saturation; real higher-resolution
+  rendering needs a title patch/hook rather than another shadPS4 window-size override.
+- **Unknown:** moving-image quality, controller/touch/QTE timing, audio, game speed, combat,
+  cutscenes, longer sessions, motion-blur-patch quality, and clean exit.
+
+Every bounded Gamescope run currently records `ErrorSurfaceLostKHR` only after the timeout removes
+the nested surface. This does not invalidate the completed captures, but it blocks clean-exit
+acceptance. No 4K, 8K, or 120 Hz setting has been promoted to the normal Steam profile.
 
 ## Bazzite readback-budget integration merged — PR #138 — 2026-08-24, 10:45 AM CDT
 
