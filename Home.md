@@ -1,12 +1,74 @@
-# shadPS4 Steam Deck development
+# shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-23, 3:35 AM CDT**
+Last updated: **2026-08-24, 9:30 AM CDT**
 
-This wiki is the evidence-first development log for the Steam Deck-focused `deucebucket/shadPS4` fork.
+This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
+Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
+24 GB VRAM, and 63 GB RAM. The active integration branch is `second-son/perfect-bazzite`.
 
 Every major result includes an **RR — Really Readable rundown** first, followed by the exact measurements, screenshots, hashes, and engineering links.
 
-## Current status
+## Current Bazzite milestone — 2026-08-24
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** merged [PR #133](https://github.com/deucebucket/shadPS4/pull/133)
+  adds a negotiated compressed-1D Vulkan fallback and reached a fully rendered 1920×1080 Second
+  Son scene on the RTX 3090. [PR #134](https://github.com/deucebucket/shadPS4/pull/134) makes the
+  title's stale pipeline cache regenerate safely; a warm run then preloaded 636 pipelines and
+  compiled zero graphics, compute, or guest shaders during the measured gameplay phase. [PR
+  #135](https://github.com/deucebucket/shadPS4/pull/135) adds phase-aware MangoHud summaries so
+  startup is not mistaken for gameplay.
+- **What it means:** the desktop path is visually correct in the captured scene, has a warm cache,
+  and now has trustworthy post-load performance evidence. This is a meaningful platform milestone,
+  not a claim that the game is flawless.
+- **Why:** the current dominant cost is not shader compilation or the readback copy itself. A
+  Precise-readback request can inherit a large command-buffer backlog. Submitting accumulated work
+  earlier, without waiting, reduces the later completion stall.
+- **What happens next — Unknown:** the current 128-operation candidate must survive a complete
+  optimized build, visual A/B, moving traversal, combat, long-session, input/QTE, and exit testing.
+  120 FPS and 8K are aspirational stress targets, not measured claims. The immediate gate is to
+  exceed the current ~20 FPS tail without sacrificing correctness or fidelity.
+
+![Bazzite compressed-1D render proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-compressed-1d-proof.png)
+
+This 4,969,832-byte 1920×1080 screenshot has SHA-256
+`ca036fc547f15d8bb60dec8083bb117cebb1500424bc04267d79afa0624f85a9`. It proves the PR #133
+rendering fallback in the shown crash-site scene. It is **not** visual proof for the later
+readback-budget candidate.
+
+| Post-load comparison | Budget 0 control | Budget 128 candidate | Change |
+|---|---:|---:|---:|
+| Mean FPS | 18.10 | 21.98 | +21.4% |
+| Tail FPS | 16.23 | 20.35 | +25.4% |
+| Median slow-phase frame time | 66.65 ms | 49.99 ms | −25.0% |
+
+The diagnostics-off matched comparison used the same warm 636-pipeline state and recorded zero
+runtime shader compiles. Instrumented calibration also tested budgets 64, 128, and 256; budget 128
+kept the same FPS tier as 64 while requiring fewer than half as many early submits. [Issue
+#136](https://github.com/deucebucket/shadPS4/issues/136) tracks implementation and acceptance.
+
+### Current limits and open work
+
+- **Proven:** the last-known-good merged runtime has been restored after a partial object-only link
+  exposed an ABI mismatch; that partial binary is not being used or presented as a source verdict.
+- **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
+  coverage still needs explicit user-path validation.
+- **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
+  receipt-gated overlay tooling exist. A meaningful replacement texture has not yet been visually
+  activated in gameplay.
+- **Unknown:** the owned local dump is v1.00. The behavior and performance of an owned v1.05+
+  update remain untested; [issue #112](https://github.com/deucebucket/shadPS4/issues/112) tracks it.
+- **Unknown:** motion-blur and sharpness changes still require controlled visual A/B; [issue
+  #113](https://github.com/deucebucket/shadPS4/issues/113) tracks that lane.
+- **Active:** [issue #108](https://github.com/deucebucket/shadPS4/issues/108) remains the umbrella
+  performance investigation. The goal remains exceptional Bazzite performance, fidelity, input
+  completeness, and safe modding—not merely reaching gameplay.
+
+Full measurements and decision history are in the [Second Son Dev
+Log](Second-Son-Steam-Deck-Dev-Log#bazzite-desktop-integration-milestone--2026-08-24-930-am-cdt).
+
+## Historical Steam Deck status
 
 **A bounded 256-operation early-submit profile now works with phase timing off.** Two corrected phase-off pairs improved settled median FPS by 16.676680% and 17.006888%; the two-run average rose from 8.569275 to 10.012475 FPS. [Issue #81](https://github.com/deucebucket/shadPS4/issues/81) is closed completed and corrective [PR #82](https://github.com/deucebucket/shadPS4/pull/82) is merged at `71cac551`. This is a repeatable stationary-cannery improvement around 10 FPS—not 30 FPS, whole-game proof, or fully playable performance.
 

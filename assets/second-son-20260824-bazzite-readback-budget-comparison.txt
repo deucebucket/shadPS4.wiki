@@ -1,0 +1,42 @@
+inFAMOUS Second Son / CUSA00223
+Bazzite readback work-submit budget comparison
+Recorded 2026-08-24 CDT
+
+Hardware
+- AMD Ryzen 7 5800XT
+- NVIDIA RTX 3090, 24 GB VRAM
+- 63 GB system RAM
+- NVIDIA driver 580.159.04
+
+Shared conditions
+- Warm pipeline cache: 636 pipelines preloaded
+- Runtime graphics shader compiles: 0
+- Runtime compute shader compiles: 0
+- Runtime guest shader compiles: 0
+- Precise readbacks retained
+- Diagnostics disabled for the matched budget 0 / budget 128 comparison
+
+Matched comparison
+metric                                  budget 0       budget 128       change
+post-load mean FPS                        18.10            21.98        +21.4%
+tail FPS                                  16.23            20.35        +25.4%
+median slow-phase frame time (ms)         66.65            49.99        -25.0%
+approximate GPU load                     24-29%           29-31%
+
+Instrumented calibration
+budget    post-load FPS    tail FPS    mean finish ms    early submits
+0                  17.57       15.30           1468.558                0
+64                 22.20       20.71            136.159             8347
+128                22.31       20.61            203.630             3553
+256                22.52       20.52            260.106             1737
+
+Decision
+- Budget 128 is the current candidate because it kept the same measured FPS tier as budget 64
+  while requiring fewer than half as many early submits.
+- The candidate is not yet accepted. It requires a coherent optimized build, visual comparison,
+  traversal, combat, long-session, controller/QTE, audio, and clean-exit validation.
+- These measurements do not prove 60/120 FPS, 4K/8K, whole-game correctness, or visual parity.
+
+Tracking
+- https://github.com/deucebucket/shadPS4/issues/108
+- https://github.com/deucebucket/shadPS4/issues/136

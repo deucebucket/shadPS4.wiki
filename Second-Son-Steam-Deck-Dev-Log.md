@@ -1,6 +1,129 @@
-# inFAMOUS Second Son — Steam Deck Dev Log
+# inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-23, 3:35 AM CDT**
+Last updated: **2026-08-24, 9:30 AM CDT**
+
+## Bazzite desktop integration milestone — 2026-08-24, 9:30 AM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the dedicated `second-son/perfect-bazzite` integration line now
+  contains merged compressed-texture compatibility, pipeline-cache recovery, and phase-aware
+  performance evidence. A fully rendered Second Son scene was captured on the RTX 3090, and a warm
+  cache preloaded 636 pipelines with zero runtime graphics, compute, or guest-shader compiles.
+- **What it means:** rendering and cache correctness are no longer being confused with the remaining
+  performance problem. A matched diagnostics-off A/B raised the post-load mean from 18.10 to 21.98
+  FPS and the tail from 16.23 to 20.35 FPS by submitting accumulated GPU work earlier.
+- **Why:** precise readback completion was waiting mostly on earlier commands in the current Vulkan
+  command buffer. The measured GPU copy was only 9.84 ms in the instrumented control while the
+  total finish averaged 1,468.558 ms. The command envelope accounted for roughly three quarters of
+  that wait, so early non-blocking submits attack the measured backlog rather than reducing image
+  quality.
+- **What happens next — Unknown:** the 128-operation candidate is not accepted yet. It needs a
+  coherent optimized build, screenshot A/B, traversal, combat, long-session, controller/QTE, and
+  clean-exit validation. 120 FPS and 8K are aspirational stress targets only; no current result is
+  represented as close to either target.
+
+### Platform and source identity
+
+- Host: Bazzite Linux; Ryzen 7 5800XT; NVIDIA RTX 3090 with 24 GB VRAM; 63 GB RAM; NVIDIA
+  580.159.04.
+- Repository: [`deucebucket/shadPS4`](https://github.com/deucebucket/shadPS4).
+- Integration branch: `second-son/perfect-bazzite`.
+- Merged integration head after this milestone's completed PRs: `9acf03b8`.
+- Title: `CUSA00223`; owned local game version: v1.00.
+- Testing policy: Linux/Bazzite local evidence is authoritative. Startup samples are excluded from
+  gameplay claims, and an optimization must retain rendering, input, audio, and clean exit.
+
+### Merged work
+
+| Change | Result | Tracking |
+|---|---|---|
+| Negotiated compressed 1D Vulkan fallback | All tested BC variants rendered; fully rendered 1920×1080 crash-site screenshot; no corrupt cache promotion | [PR #133](https://github.com/deucebucket/shadPS4/pull/133) |
+| Pipeline-cache regeneration | Warm profile preloaded 636 pipelines; measured phase compiled zero graphics, compute, or guest shaders | [PR #134](https://github.com/deucebucket/shadPS4/pull/134) |
+| Phase-aware MangoHud evidence | Post-load and slow/tail phases can be compared without startup dilution | [PR #135](https://github.com/deucebucket/shadPS4/pull/135) |
+
+![Fully rendered Bazzite crash-site proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-compressed-1d-proof.png)
+
+- Screenshot size: 4,969,832 bytes.
+- Screenshot resolution: 1920×1080.
+- Screenshot SHA-256:
+  `ca036fc547f15d8bb60dec8083bb117cebb1500424bc04267d79afa0624f85a9`.
+- Proven scope: PR #133's compressed-1D fallback renders this scene correctly.
+- Not proven by this image: the later budget-128 performance implementation, 1440p/4K/8K output,
+  whole-game correctness, or complete visual equivalence.
+
+### Causal readback-budget evidence — issue #136
+
+The same warm 636-pipeline profile was used for the diagnostics-off matched comparison, with zero
+runtime shader compiles in either run.
+
+| Metric | Budget 0 control | Budget 128 candidate | Change |
+|---|---:|---:|---:|
+| Post-load mean FPS | 18.10 | 21.98 | +21.4% |
+| Tail FPS | 16.23 | 20.35 | +25.4% |
+| Median slow-phase frame time | 66.65 ms | 49.99 ms | −25.0% |
+| Approximate GPU load | 24–29% | 29–31% | more useful work issued |
+
+Instrumented calibration produced the following results:
+
+| Work-submit budget | Post-load FPS | Tail FPS | Mean finish time | Early submits |
+|---:|---:|---:|---:|---:|
+| 0 | 17.57 | 15.30 | 1,468.558 ms | 0 |
+| 64 | 22.20 | 20.71 | 136.159 ms | 8,347 |
+| 128 | 22.31 | 20.61 | 203.630 ms | 3,553 |
+| 256 | 22.52 | 20.52 | 260.106 ms | 1,737 |
+
+Budget 128 is the current candidate because it preserves the same measured FPS tier as budget 64
+with fewer than half as many extra submits. It is tracked in [issue
+#136](https://github.com/deucebucket/shadPS4/issues/136); it remains unmerged and unaccepted.
+
+### Build and runtime truth
+
+- **Proven:** the three directly changed Linux translation units compile independently.
+- **Proven:** a direct partial link after changing the shared settings layout produced an immediate
+  allocator failure because unchanged objects retained the old layout. This is an invalid mixed-ABI
+  artifact, not evidence against the algorithm.
+- **Proven:** the invalid partial binary was replaced with the last-known-good merged runtime. No
+  emulator process remains active.
+- **Unknown:** whether the final implementation should use a central per-title setting or the
+  already validated title launcher selector. That choice must minimize rebuild risk while keeping
+  the optimization explicit and reproducible.
+
+### Input, updates, and modding
+
+- **Input — Proven:** synthetic spray and swipe helpers are retained in the integration line.
+- **Input — Unknown:** every touchpad direction and later QTE has not yet been exercised. The user
+  path needs a controller matrix covering taps, directional swipes, spray shaking, aiming, and
+  forced prompts before input is called complete.
+- **Update — Unknown:** the owned local dump is v1.00. An owned v1.05+ or v1.07 update is not
+  installed or validated. Public compatibility reports do not substitute for testing the user's
+  own update. Follow [issue #112](https://github.com/deucebucket/shadPS4/issues/112).
+- **Visuals — Unknown:** the motion-blur/sharpness lane needs controlled screenshots and pacing
+  measurements before changing the profile. Follow [issue
+  #113](https://github.com/deucebucket/shadPS4/issues/113).
+- **Modding — Proven tooling:** guarded XPPS probe/extractor/type/classifier tooling, DDS export,
+  round-trip checks, and receipt-gated overlays exist in the repository.
+- **Modding — Unknown activation:** a meaningful replacement texture has not yet been visually
+  proven in gameplay. Texture work remains isolated from owned game bytes and must fail closed.
+
+### Next gates
+
+1. Land a coherent implementation for issue #136 and run the smallest complete Linux build needed
+   to rule out shared-header ABI mismatch.
+2. Verify the exact candidate through the Steam-profile-compatible launch path with render capture,
+   traversal, combat, long-session, controller/QTE, audio, and clean-exit evidence.
+3. Profile the remaining ~50 ms slow phase and pursue additional synchronization and frame-pacing
+   wins without reducing resolution or image quality.
+4. Run controlled native-resolution, scaling, anti-aliasing, sharpening, motion-blur, and higher
+   output-resolution comparisons. Treat 8K as a stress experiment and 120 FPS as a long-term ceiling,
+   never as an unsupported claim.
+5. Prove one meaningful texture replacement end to end, then document a safe user-facing mod flow.
+6. Validate an owned current game update when available and repeat scene/interaction/performance
+   coverage before generalizing any v1.00 result.
+
+Umbrella tracking remains [issue #108](https://github.com/deucebucket/shadPS4/issues/108). This
+milestone is intermediate; the continuing objective is exceptional Bazzite performance, visual
+fidelity, controller completeness, stability, and safe modding.
 
 ## Status at a glance
 
