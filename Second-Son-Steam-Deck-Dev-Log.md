@@ -2,6 +2,47 @@
 
 Last updated: **2026-08-24, 4:48 PM CDT**
 
+## Persistent host tiling shader cache — issue #147 / PR #139 — 2026-08-24, 5:31 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** every fully warm Second Son launch still invoked glslang for the
+  same ten host detilers. Commit
+  [`a8f6e90d`](https://github.com/deucebucket/shadPS4/commit/a8f6e90dc3cb8b706a4368be818764b564ed0d32)
+  now keys their SPIR-V by complete source, Vulkan stage, and ordered defines, validates the
+  SPIR-V 1.3 header, and stores it in the existing compatible per-title shader database.
+- **What it means — Proven:** the cold isolated run wrote ten host `.spv` entries. The matching
+  warm run and final clean-commit smoke each loaded all ten and compiled none, while retaining
+  676 preloaded guest pipelines, zero guest compilation/regeneration, clean exit status 0, and an
+  unchanged live Steam profile.
+- **Why — Inference:** the old in-process `TileManager` arrays survived only until exit, so every
+  launch repeated glslang work even with a complete guest pipeline cache. Persistence removes that
+  deterministic launch/first-use work without changing Vulkan module or pipeline construction.
+- **Performance boundary — Proven:** cold and warm post-load means were 27.36 and 27.15 FPS.
+  This does not support a steady-state speed claim; the retained benefit is repeat compilation and
+  first-use-stall removal.
+- **Correctness proof — Proven:** the focused cache suite passes 2/2, the complete `deck_tools`
+  suite passes 142/142, and the portable optimized Linux build links with
+  `-O2 -g -DNDEBUG -march=x86-64-v3`. The exact clean-commit binary SHA-256 is
+  `b2f3f71003aa23c416a21063d13326a6ce030ad210012e2769fcadc613c787ac`.
+- **Next / blocker — Unknown:** controller gyro/accelerometer input, touch/QTE completion,
+  traversal, combat, audio, game speed, long sessions, and a visually accepted texture replacement
+  remain open. There is no blocker to continuing those bounded Linux lanes.
+
+| Gate | Cold isolated run | Warm isolated run | Decision |
+|---|---:|---:|---|
+| Guest pipelines preloaded | 676 | 676 | Matched |
+| Guest pipeline/shader compiles | 0 | 0 | Matched |
+| Host tiling compiles | 10 | 0 | Removed on warm launch |
+| Host tiling loads | 0 | 10 | Persistence proven |
+| Cache regeneration | 0 | 0 | Compatible cache retained |
+| Exit / live profile | 0 / unchanged | 0 / unchanged | Correctness passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-host-tiling-shader-cache-proof.txt)
+contains the exact hashes, test gates, cold/warm counts, performance boundary, and privacy scope.
+Its SHA-256 is `f2a0b8d0f6f3ae69ff9d5db3e1276f693e9e743ccf6164de94f28112f7523186`.
+It contains no owned game bytes, cache contents, save data, virtual addresses, or private paths.
+
 ## Release/O3 and true Zen 3 builds rejected — issue #146 — 2026-08-24, 4:48 PM CDT
 
 ### RR — Really Readable rundown

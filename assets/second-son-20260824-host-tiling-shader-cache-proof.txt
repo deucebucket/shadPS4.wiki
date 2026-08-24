@@ -1,0 +1,78 @@
+Second Son host tiling shader cache proof
+Captured: 2026-08-24 5:31 PM CDT
+
+Source
+- branch: perf/second-son-fidelity-refresh
+- code commit: a8f6e90dc3cb8b706a4368be818764b564ed0d32
+- optimized portable Linux binary SHA-256:
+  b2f3f71003aa23c416a21063d13326a6ce030ad210012e2769fcadc613c787ac
+- effective optimization/ISA flags: -O2 -g -DNDEBUG -march=x86-64-v3
+
+Implementation invariant
+- Cache key covers schema, complete GLSL source, Vulkan stage, and ordered defines.
+- A hit requires at least the five-word SPIR-V header, magic 0x07230203, SPIR-V 1.3,
+  a nonzero bound, and a zero reserved word.
+- Missing or invalid data falls back to glslang. The resulting SPIR-V is validated before
+  it is stored in the existing compatible per-title shader database.
+- Vulkan module and pipeline creation are unchanged after SPIR-V selection.
+
+Local verification
+- focused host-cache tests: 2/2 passed
+- complete deck_tools suite: 142/142 passed
+- optimized portable Linux application build: passed
+- source diff whitespace check: passed
+
+Cold run: 20260824-172613-247039
+- exit status: 0
+- live Steam profile unchanged: true
+- guest pipelines preloaded: 676
+- guest graphics pipeline compiles: 0
+- guest compute pipeline compiles: 0
+- guest shader compiles: 0
+- cache regenerations: 0
+- host tiling shader compiles: 10
+- host tiling shader loads: 0
+- host tiling SPIR-V files written: 10
+- post-load mean: 27.36 FPS
+- final-10-second mean: 25.98 FPS
+- performance-summary SHA-256:
+  103f2a3195178f85c56e64b2df67b7133c9bc3970bd66d74fb1ab03752d2afc0
+
+Warm run: 20260824-172745-281523
+- exit status: 0
+- live Steam profile unchanged: true
+- guest pipelines preloaded: 676
+- guest graphics pipeline compiles: 0
+- guest compute pipeline compiles: 0
+- guest shader compiles: 0
+- cache regenerations: 0
+- host tiling shader compiles: 0
+- host tiling shader loads: 10
+- post-load mean: 27.15 FPS
+- final-10-second mean: 24.55 FPS
+- performance-summary SHA-256:
+  423205cf8e68e07343a53d7bd21a5c7c684bb59c3f83e4f3c3c6f48ee93a6e74
+
+Clean-commit smoke: 20260824-173030-344213
+- embedded description: v.0.18.0-225-ga8f6e90d
+- exit status: 0
+- live Steam profile unchanged: true
+- guest pipelines preloaded: 676
+- guest pipeline/shader compiles: 0
+- cache regenerations: 0
+- host tiling shader compiles: 0
+- host tiling shader loads: 10
+- pipeline-summary SHA-256:
+  730ddd5fefc78dab9865e00a8136e28d59cf3774091236e3c6e6b4a4d843bc25
+
+Decision boundary
+- Proven: the first compatible run persists all ten observed host tiling/detiling shaders.
+- Proven: later launches load all ten and invoke glslang for none of them.
+- Proven: cold and warm runs preserve the existing guest pipeline state and clean shutdown.
+- Inference: eliminating deterministic glslang work removes repeat first-use stalls.
+- Not claimed: a sustained gameplay FPS improvement. The measured post-load difference is noise.
+- Unknown: whole-game traversal, combat, touch/QTE, audio, motion input, and long-session behavior.
+
+Privacy/scope
+- This receipt contains no game binaries, game data, save data, cache contents, virtual
+  addresses, or private filesystem paths.

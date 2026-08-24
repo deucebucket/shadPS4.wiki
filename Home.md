@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 4:48 PM CDT**
+Last updated: **2026-08-24, 5:31 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -30,6 +30,10 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   now addresses [issue #144](https://github.com/deucebucket/shadPS4/issues/144) by reusing an
   already-current persistent buffer instead of repeatedly copying the same small clean read under
   the guest-VMA lock. Its four-run bracket improved 24.3972 to 27.1262 guest FPS (+11.19%).
+  Commit [`a8f6e90d`](https://github.com/deucebucket/shadPS4/commit/a8f6e90dc3cb8b706a4368be818764b564ed0d32)
+  addresses [issue #147](https://github.com/deucebucket/shadPS4/issues/147) by persisting the ten
+  repeat host tiling shaders. A matched warm launch loaded all ten with zero glslang calls while
+  retaining 676 preloaded guest pipelines and clean shutdown.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
