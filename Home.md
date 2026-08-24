@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 1:09 PM CDT**
+Last updated: **2026-08-24, 2:00 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -22,20 +22,25 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   #138](https://github.com/deucebucket/shadPS4/pull/138) then merged the 128-operation budget as a
   CUSA00223-only setting at integration commit `8086ffb4`. Draft [PR
   #139](https://github.com/deucebucket/shadPS4/pull/139) now also removes filtered logging work from
-  the GPU hot path and fixes [issue #142](https://github.com/deucebucket/shadPS4/issues/142): a
-  hash-sealed project-local cache preloaded 633 pipelines with zero guest pipeline/shader compiles
-  on its automatic second launch, without writing to Steam's live profile.
+  the GPU hot path, fixes [issue #142](https://github.com/deucebucket/shadPS4/issues/142) with a
+  hash-sealed 633-pipeline project cache, and fixes [issue
+  #143](https://github.com/deucebucket/shadPS4/issues/143) with an exact-generation cache for
+  repeated no-op partial-image read transitions. The exact final `814fe78e` binary improved the
+  valid warm final-15 mean from 20.8396 to 24.0336 FPS (+15.33%).
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
-  same-binary warm cache, and now applies the measured readback improvement through the normal title
-  profile. This is a meaningful platform milestone, not a claim that the game is flawless.
-- **Why:** the current dominant cost is not shader compilation or the readback copy itself. A
-  Precise-readback request can inherit a large command-buffer backlog. Submitting accumulated work
-  earlier, without waiting, reduces the later completion stall.
+  same-binary warm cache, applies the measured readback improvement through the normal title
+  profile, and now holds about 24 guest FPS in the unattended crash-site scene. This is a meaningful
+  platform milestone, not a claim that the game is flawless.
+- **Why:** repeated texture bindings were walking up to 12,288 per-subresource state entries only
+  to prove an identical read transition needed no barrier. An exact generation seal now skips that
+  work while retaining writes and every invalidated synchronization path.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit, and a fresh exact-candidate screenshot remain. The slow loaded phase now measures about
-  20–22 guest FPS in the unattended scene; image transitions and genuinely GPU-dirty buffer
+  exit remain. The loaded phase now measures about 24 guest FPS in the unattended scene; buffer
+  acquisition, memory protection, mutex traffic, resource binding, and genuinely GPU-dirty
   synchronization are the next attribution gates. 120 FPS and 8K remain aspirational stress
   targets, not measured gameplay claims.
+
+![Exact final partial-image transition cache proof at 24 FPS](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-image-transition-cache-proof.png)
 
 ![Bazzite compressed-1D render proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-compressed-1d-proof.png)
 
@@ -58,9 +63,10 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 
 ### Current limits and open work
 
-- **Proven:** the current line passes 78 settings tests and 140 `deck_tools` tests locally on Linux.
-  The exact logging-fix binary reduced filtered thread-name calls by 99.48%, and the project-local
-  cache E2E preloaded 633 pipelines with zero guest pipeline/shader compiles on both launches.
+- **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, and 2 focused
+  image-transition-cache tests locally on Linux. The exact logging-fix binary reduced filtered
+  thread-name calls by 99.48%; the project-local cache preloads 633 pipelines with zero guest
+  compilation; and exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80.
 - **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
   coverage still needs explicit user-path validation.
 - **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
@@ -75,7 +81,7 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   completeness, and safe modding—not merely reaching gameplay.
 
 Full measurements and decision history are in the [Second Son Dev
-Log](Second-Son-Steam-Deck-Dev-Log#project-local-warm-pipeline-cache--issue-142--pr-139--2026-08-24-109-pm-cdt).
+Log](Second-Son-Steam-Deck-Dev-Log#repeated-partial-image-transition-cache--issue-143--pr-139--2026-08-24-200-pm-cdt).
 
 ## Historical Steam Deck status
 

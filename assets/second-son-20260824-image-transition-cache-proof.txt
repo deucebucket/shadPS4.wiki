@@ -1,0 +1,88 @@
+inFAMOUS Second Son / shadPS4 partial-image transition cache proof
+Date: 2026-08-24 14:00 CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/143
+Draft PR: https://github.com/deucebucket/shadPS4/pull/139
+Commit: 814fe78ef6ee29aace6ecc66dc7e566b8f2a475d
+
+SYSTEM
+- Bazzite Linux
+- AMD Ryzen 7 5800XT, 8 physical / 16 logical cores
+- NVIDIA GeForce RTX 3090, 24 GB VRAM
+- NVIDIA Vulkan driver 580.159.4.0
+- 63 GB system RAM
+- Title: CUSA00223, v1.00
+
+EXACT FINAL EXECUTABLE
+- SHA-256: 487caf5b724448a5facccb391463fed64c289d82ac40225467e9456b92619bad
+- Branch: perf/second-son-fidelity-refresh
+
+MEASURED PROBLEM
+- A local-only diagnostic capture observed 410,165 GetBarriers calls while split
+  per-subresource state was active.
+- 402,366 calls (98.0986%) emitted zero Vulkan image barriers.
+- One repeated 6-mip x 1,536-layer range accounted for 199,003 zero-barrier scans
+  through a 12,288-entry state vector.
+- A second repeated 6-mip x 6-layer range accounted for 198,987 zero-barrier scans.
+- The diagnostic logging probe was removed before the candidate was built.
+
+ACCEPTED INVARIANT
+- Cache only the last satisfied non-write partial transition per backing image.
+- Reuse requires an exact subresource range, image layout, access mask, and
+  subresource-state generation match.
+- Any tracked mutation changes the generation.
+- Write transitions never use the shortcut.
+- Full-resource reunification and copied backing replacement clear the split state
+  and invalidate the cached proof.
+- A hit preserves the original last-state layout/access/stage side effect.
+
+WARM A/B EVIDENCE
+- Three unchanged controls, aligned final-15-second mean: 20.8396 guest FPS.
+- Three candidates, aligned final-15-second mean: 24.0336 guest FPS.
+- Change: +15.33%.
+- Final-code telemetry bracket controls: 20.2639 and 21.0583 FPS.
+- Final-code telemetry control mean: 20.6611 FPS.
+- Final-code candidate: 24.2521 FPS.
+- Change against bracketing control mean: +17.38%.
+- First launches that populated a new NVIDIA application cache identity were excluded;
+  they reached only 13 cadence intervals and were not treated as gameplay comparisons.
+- All accepted runs preloaded 633 guest pipelines, compiled zero guest graphics or
+  compute pipelines and zero guest shaders, exited status 0, and reported no fatal,
+  assertion, Vulkan device-loss, or core-dump signal.
+
+GPUCOMM PROFILE
+- Exact unchanged control: Image::GetBarriers was the top frame in 7/80 samples.
+- Exact final candidate: Image::GetBarriers was the top frame in 1/80 samples.
+- Residency change: -85.7%.
+- Final candidate profiled final-15-second cadence: 24.1839 guest FPS.
+- The remaining hit is expected when a real state mutation invalidates the proof.
+
+FOCUS-INDEPENDENT VISUAL RECEIPT
+- File: second-son-20260824-image-transition-cache-proof.png
+- Dimensions: 2560 x 1440 RGBA
+- Bytes: 9,979,652
+- SHA-256: 04544b4fe163854ee29ea7533d1c05a597f0d10a6bfbe9de700ff816c8cfe361
+- Visible overlay at capture: 24 FPS / 40.8 ms.
+- Screenshot-run final-15-second mean: 24.1451 guest FPS.
+- Screenshot run: 633 pipelines preloaded, zero guest compilation, clean status-0 exit.
+
+LOCAL VALIDATION
+- Optimized Linux executable linked successfully.
+- 142/142 complete deck_tools tests passed.
+- 2/2 focused image-transition-cache tests passed.
+- Bash syntax, Python compileall, Ruff, and git diff checks passed.
+
+CLAIM BOUNDARY
+- Proven: the exact final binary renders the shown scene correctly and removes most
+  measured repeated no-op subresource scans without lowering graphics settings.
+- Proven: current loaded cadence is about 24 guest FPS in this unattended scene,
+  versus about 20-21 FPS for adjacent unchanged controls.
+- Inference: other titles or Second Son scenes with the same repeated read-transition
+  pattern should benefit; this has not yet been measured.
+- Unknown: interactive traversal, combat, cutscenes, touch/QTE timing, audio, long-session
+  stability, and normal user-requested exit on this exact commit.
+- Not claimed: native 4K/8K rendering, 60 FPS gameplay, or 120 FPS gameplay. 8K/120
+  remains an output/presentation stress direction while the title-owned buffer is 1080p.
+
+AI assistance disclosure: Codex implemented, tested, profiled, documented, and drafted
+the GitHub updates under user direction. No owned game binaries, cache contents, save data,
+or private filesystem paths are included in this public receipt.

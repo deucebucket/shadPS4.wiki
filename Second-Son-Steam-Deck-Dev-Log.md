@@ -1,6 +1,67 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 1:09 PM CDT**
+Last updated: **2026-08-24, 2:00 PM CDT**
+
+## Repeated partial-image transition cache — issue #143 / PR #139 — 2026-08-24, 2:00 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a local-only census found 410,165 calls through split
+  per-subresource image state in 40 seconds; 402,366 (98.10%) emitted no Vulkan barrier. Two
+  unchanged ranges alone caused about 398,000 scans, including one through 12,288 state entries.
+  Commit [`814fe78e`](https://github.com/deucebucket/shadPS4/commit/814fe78ef6ee29aace6ecc66dc7e566b8f2a475d)
+  caches the last satisfied non-write partial transition behind an exact
+  range/layout/access/generation proof.
+- **What it means — Proven:** three unchanged warm controls averaged 20.8396 guest FPS and three
+  candidates averaged 24.0336 FPS over aligned final-15-second windows, a 15.33% gain. With the
+  finalized code and per-second system telemetry, bracketing controls averaged 20.6611 FPS versus
+  24.2521 FPS for the candidate, a 17.38% gain without lowering visual settings.
+- **Why:** repeated texture bindings were walking every mip/layer simply to rediscover that an
+  identical read transition was already satisfied. Any state mutation now changes the generation;
+  writes never take the shortcut, and full-resource or copied-backing replacement invalidates it.
+- **Correctness proof — Proven:** the exact final executable SHA-256 is
+  `487caf5b724448a5facccb391463fed64c289d82ac40225467e9456b92619bad`. The complete local
+  `deck_tools` suite passes 142/142 and the focused cache suite passes 2/2. Every accepted runtime
+  preloaded 633 pipelines, compiled zero guest pipelines/shaders, exited 0, and reported no fatal,
+  assertion, device-loss, or core-dump signal.
+- **Profiler proof — Proven:** `Image::GetBarriers` was the top GpuComm frame in 7/80 exact-control
+  samples and 1/80 exact-final samples, an 85.7% residency reduction. The final profiled run held a
+  24.1839 FPS final-15 mean; the remaining sampled hit is expected when a real mutation invalidates
+  the proof.
+- **Visual proof — Proven:** the focus-independent screenshot below came from the exact final
+  binary at 40 seconds. It is a 2560×1440 post-scale capture with a visible 24 FPS / 40.8 ms HUD;
+  that run averaged 24.1451 FPS over its final 15 seconds and exited cleanly.
+- **What happens next — Unknown:** this unattended crash-site scene is faster but still nowhere
+  near 60 guest FPS. Current samples move the remaining CPU-side target into buffer acquisition,
+  memory protection, mutex traffic, resource binding, and shader specialization. Interactive
+  traversal/combat/input/QTE/audio/long-session validation is still required.
+
+![Exact final partial-image transition cache proof at 24 FPS](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-image-transition-cache-proof.png)
+
+| Evidence | Unchanged control | Exact final candidate | Decision |
+|---|---:|---:|---|
+| Warm aligned final-15 mean, 3 runs/side | 20.8396 FPS | 24.0336 FPS | +15.33%, keep |
+| Final telemetry bracket | 20.6611 FPS | 24.2521 FPS | +17.38%, keep |
+| GpuComm `Image::GetBarriers` top frame | 7/80 | 1/80 | −85.7% residency |
+| Guest pipeline/shader compilation | 0 | 0 | Warm state matched |
+| Exit / fatal signal | 0 / none | 0 / none | Correctness gate passed |
+
+### Evidence boundary
+
+| Classification | Statement | Evidence |
+|---|---|---|
+| **Proven** | The exact final binary preserves the shown rendering while removing most measured redundant transition scans. | Hash-bound screenshot, exact binary, focused tests, runtime health |
+| **Proven** | This scene improves from about 20–21 to about 24 guest FPS under valid warm comparisons. | Three-run A/B aggregate and final telemetry bracket |
+| **Inference** | Other scenes/titles with the same repeated read-transition pattern should benefit. | The mechanism is title-independent, but only CUSA00223 is measured here |
+| **Unknown** | Whole-game performance, interactive correctness, and the next safe buffer/memory optimization. | Unattended launch is not traversal/combat/long-session proof |
+
+The public [plain-text receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-image-transition-cache-proof.txt)
+contains the exact invariant, hashes, run selection, measurements, tests, and claim boundary. Its
+SHA-256 is `9e3f2bdfd06fc5a5ced4828896b2fc725366bfbef9b270239559abade54aa890`. The screenshot is
+9,979,652 bytes with SHA-256
+`04544b4fe163854ee29ea7533d1c05a597f0d10a6bfbe9de700ff816c8cfe361`. Neither artifact
+contains owned binaries, cache contents, save data, or private paths. This milestone does not claim
+native 4K/8K rendering, 60 FPS gameplay, or 120 FPS gameplay.
 
 ## Project-local warm pipeline cache — issue #142 / PR #139 — 2026-08-24, 1:09 PM CDT
 
