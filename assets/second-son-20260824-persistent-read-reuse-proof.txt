@@ -99,9 +99,3 @@ continue controller/QTE correctness and texture/mod activation without reducing 
 quality.
 
 BLOCKER: None for the next bounded local Linux performance experiment.
-
-AI ASSISTANCE DISCLOSURE
-------------------------
-This implementation, experiment design, analysis, and receipt were developed with AI
-coding assistance under human direction. Claims are limited to the hash-bound local
-Linux/Bazzite evidence above.

@@ -82,7 +82,3 @@ CLAIM BOUNDARY
   stability, and normal user-requested exit on this exact commit.
 - Not claimed: native 4K/8K rendering, 60 FPS gameplay, or 120 FPS gameplay. 8K/120
   remains an output/presentation stress direction while the title-owned buffer is 1080p.
-
-AI assistance disclosure: Codex implemented, tested, profiled, documented, and drafted
-the GitHub updates under user direction. No owned game binaries, cache contents, save data,
-or private filesystem paths are included in this public receipt.
