@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 2:00 PM CDT**
+Last updated: **2026-08-24, 2:44 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -25,18 +25,23 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   the GPU hot path, fixes [issue #142](https://github.com/deucebucket/shadPS4/issues/142) with a
   hash-sealed 633-pipeline project cache, and fixes [issue
   #143](https://github.com/deucebucket/shadPS4/issues/143) with an exact-generation cache for
-  repeated no-op partial-image read transitions. The exact final `814fe78e` binary improved the
-  valid warm final-15 mean from 20.8396 to 24.0336 FPS (+15.33%).
+  repeated no-op partial-image read transitions. Commit
+  [`1973a2ee`](https://github.com/deucebucket/shadPS4/commit/1973a2eed62c5d9c99ba847bb04538103ce1c228)
+  now addresses [issue #144](https://github.com/deucebucket/shadPS4/issues/144) by reusing an
+  already-current persistent buffer instead of repeatedly copying the same small clean read under
+  the guest-VMA lock. Its four-run bracket improved 24.3972 to 27.1262 guest FPS (+11.19%).
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
-  profile, and now holds about 24 guest FPS in the unattended crash-site scene. This is a meaningful
+  profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
   platform milestone, not a claim that the game is flawless.
 - **Why:** repeated texture bindings were walking up to 12,288 per-subresource state entries only
   to prove an identical read transition needed no barrier. An exact generation seal now skips that
-  work while retaining writes and every invalidated synchronization path.
+  work while retaining writes and every invalidated synchronization path. Repeated small clean
+  reads were then recopying data despite an identical current persistent buffer; the new guarded
+  reuse removes that copy without weakening dirty or write paths.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit remain. The loaded phase now measures about 24 guest FPS in the unattended scene; buffer
-  acquisition, memory protection, mutex traffic, resource binding, and genuinely GPU-dirty
+  exit remain. The current exact candidate measures about 27.1 guest FPS in the unattended scene;
+  page protection, remaining mutex traffic, resource binding, driver work, and genuinely GPU-dirty
   synchronization are the next attribution gates. 120 FPS and 8K remain aspirational stress
   targets, not measured gameplay claims.
 
@@ -66,7 +71,9 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 - **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, and 2 focused
   image-transition-cache tests locally on Linux. The exact logging-fix binary reduced filtered
   thread-name calls by 99.48%; the project-local cache preloads 633 pipelines with zero guest
-  compilation; and exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80.
+  compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
+  issue #144 reduces mutex-unlock top-PC residency from 20/80 to 13/80 while raising the measured
+  scene to 27.1262 guest FPS.
 - **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
   coverage still needs explicit user-path validation.
 - **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
@@ -81,7 +88,7 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   completeness, and safe modding—not merely reaching gameplay.
 
 Full measurements and decision history are in the [Second Son Dev
-Log](Second-Son-Steam-Deck-Dev-Log#repeated-partial-image-transition-cache--issue-143--pr-139--2026-08-24-200-pm-cdt).
+Log](Second-Son-Steam-Deck-Dev-Log#persistent-clean-read-reuse--issue-144--pr-139--2026-08-24-244-pm-cdt).
 
 ## Historical Steam Deck status
 

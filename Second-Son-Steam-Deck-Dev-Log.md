@@ -1,6 +1,65 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 2:00 PM CDT**
+Last updated: **2026-08-24, 2:44 PM CDT**
+
+## Persistent clean-read reuse — issue #144 / PR #139 — 2026-08-24, 2:44 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a temporary local-only census captured 7,405,568 small clean-read
+  requests. 94.450068% belonged to repeating exact address/size pairs, and 78.634779% already had a
+  live, in-bounds persistent buffer. Commit
+  [`1973a2ee`](https://github.com/deucebucket/shadPS4/commit/1973a2eed62c5d9c99ba847bb04538103ce1c228)
+  reuses that buffer only when its full CPU copy is current; writes, GPU-dirty, CPU-dirty,
+  uncached, and out-of-bounds requests retain the old paths.
+- **What it means — Proven:** two unchanged warm controls averaged 24.3972 guest FPS and two exact
+  candidates averaged 27.1262 FPS over aligned final-15-second windows, an 11.1857% gain without
+  lowering visual settings. All four runs preloaded 633 pipelines, compiled zero guest
+  pipelines/shaders, exited 0, and reported no fatal or device-loss signal.
+- **Why:** the old small-read fast path always copied through `StreamBuffer::Copy`, even when
+  shader binding discovery had already created an identical current persistent buffer. That copy
+  entered `CopySparseMemory` while the memory manager held the global guest-VMA shared lock.
+- **Profiler proof — Proven:** same-interval raw instruction-pointer sampling moved the glibc
+  mutex-unlock top PC from 20/80 control samples to 13/80 candidate samples, a 35% reduction;
+  `CopySparseMemory` moved from 1/80 to 0/80. The separately profiled control/candidate pair
+  measured 24.2925 versus 27.1955 guest FPS (+11.95%).
+- **Correctness proof — Proven:** the exact optimized Linux executable is 657,949,288 bytes with
+  SHA-256 `02b2b43cf7e59c70d0d1259f521292e0d84f35dbc1fdce7d33a76cbb1b3bdd26`.
+  The complete `deck_tools` suite passes 142/142, the focused image-transition-cache suite passes
+  2/2, and the optimized Linux executable links successfully.
+- **What happens next — Unknown:** this unattended crash-site scene is now about 27 guest FPS,
+  still far from 60 or 120. Candidate samples shifted toward page protection and the NVIDIA driver.
+  Interactive traversal/combat/cutscene/input/QTE/audio/long-session correctness remains unproven,
+  and the game still registers a 1920×1080 source buffer even under 8K host presentation.
+- **Next / blocker:** attribute the newly exposed `mprotect` and driver work with another bounded
+  local Linux experiment, then continue controller/QTE and texture-mod activation. There is no
+  blocker to that next experiment.
+
+| Evidence | Exact control | Exact candidate | Decision |
+|---|---:|---:|---|
+| Warm aligned final-15 mean, 2 runs/side | 24.3972 FPS | 27.1262 FPS | +11.1857%, keep |
+| Profiled final-15 pair | 24.2925 FPS | 27.1955 FPS | +11.95% |
+| Mutex-unlock top PC | 20/80 | 13/80 | −35% residency |
+| `CopySparseMemory` top PC | 1/80 | 0/80 | Removed from sample |
+| Guest pipeline/shader compilation | 0 | 0 | Warm state matched |
+| Exit / fatal signal | 0 / none | 0 / none | Correctness gate passed |
+
+### Evidence boundary
+
+| Classification | Statement | Evidence |
+|---|---|---|
+| **Proven** | The exact candidate improves this warm scene from about 24.4 to 27.1 unique guest frames/s without lowering visual settings. | Four-run A/B bracket, exact candidate hash, warm-cache and health gates |
+| **Proven** | The sampled CPU residence moved away from the redundant copy and its mutex traffic. | Same-interval 80-sample control/candidate pair |
+| **Inference** | Avoiding copies under the guest-VMA lock is the principal cause of the gain. | 7.4-million-call aggregate plus repeated runtime and sampling deltas |
+| **Unknown** | Whole-game performance and interactive correctness across traversal, combat, touch/QTE, audio, cutscenes, and long sessions. | Unattended launch does not exercise those paths |
+
+The public [plain-text receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-persistent-read-reuse-proof.txt)
+contains the aggregate census, invariant, exact binary hash, four-run measurements, sampler result,
+tests, and claim boundary. Its SHA-256 is
+`47df6e201c0a228dfca6294d213858918130171abd7570021efb40e5e0f03246`. The probe was removed
+before commit, and the receipt contains no owned game bytes, cache contents, save data, private
+paths, or virtual addresses. The separately proven 8K/120 output remains a host-presentation stress
+test, not a native-8K or 120-FPS gameplay claim.
 
 ## Repeated partial-image transition cache — issue #143 / PR #139 — 2026-08-24, 2:00 PM CDT
 

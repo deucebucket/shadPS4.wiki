@@ -1,0 +1,107 @@
+inFAMOUS Second Son / shadPS4 persistent clean-read reuse proof
+Recorded: 2026-08-24, 2:44 PM CDT
+Repository: deucebucket/shadPS4
+Branch: perf/second-son-fidelity-refresh
+Commit: 1973a2eed62c5d9c99ba847bb04538103ce1c228
+Issue: https://github.com/deucebucket/shadPS4/issues/144
+Draft PR: https://github.com/deucebucket/shadPS4/pull/139
+
+CHANGE
+------
+For a small read-only range that is not GPU-modified, BufferCache::ObtainBuffer now
+reuses an existing live persistent buffer only when the entire requested range is in
+bounds and its CPU copy is clean. Otherwise it retains the prior stream-buffer copy
+or normal buffer path. Writes, GPU-dirty ranges, CPU-dirty ranges, uncached ranges,
+and out-of-bounds requests do not use the shortcut.
+
+LOCAL-ONLY CENSUS
+-----------------
+The temporary probe recorded 7,405,568 small clean-read requests in the bounded warm
+scene. It was removed before the candidate commit.
+
+- 675,485 unique exact address/size pairs
+- 94.450068% of calls belonged to repeating exact pairs
+- 78.634779% already had a live, in-bounds persistent buffer
+- the most frequent exact pair repeated 96,413 times
+
+Only aggregate counts are published. This receipt contains no virtual addresses,
+owned game bytes, cache contents, or save data.
+
+EXACT CANDIDATE
+---------------
+Optimized Linux executable size: 657,949,288 bytes
+SHA-256: 02b2b43cf7e59c70d0d1259f521292e0d84f35dbc1fdce7d33a76cbb1b3bdd26
+
+RUNTIME BRACKET
+---------------
+The same unattended crash-site save, warm 633-pipeline cache, output settings, and
+aligned final-15-second guest-flip window were used in an A/B/A/B bracket.
+
+Control 1:   24.3174 guest FPS
+Candidate 1: 27.0294 guest FPS
+Control 2:   24.4770 guest FPS
+Candidate 2: 27.2230 guest FPS
+
+Control mean:   24.3972 guest FPS
+Candidate mean: 27.1262 guest FPS
+Change:         +11.1857%
+
+Every accepted run preloaded 633 pipelines, compiled zero guest graphics/compute
+pipelines or shaders, exited status 0, and reported no fatal or Vulkan device-loss
+signal.
+
+LOW-PERTURBATION CPU SAMPLE
+---------------------------
+An 80-sample raw instruction-pointer capture used the same 80 ms interval and exact
+control/candidate binaries.
+
+                                      Control   Candidate
+pthread mutex-unlock top PC             20/80      13/80
+CopySparseMemory top PC                   1/80       0/80
+StreamBuffer::Copy top PC                 0/80       0/80
+Candidate final-15 cadence                           27.1955 guest FPS
+Control final-15 cadence                             24.2925 guest FPS
+Profiled-pair change                                 +11.95%
+
+The mutex-unlock top-PC residency fell 35%. The remaining candidate sample moved
+toward page protection and the NVIDIA driver; sampling identifies where time lands,
+not by itself why it lands there.
+
+LOCAL LINUX VALIDATION
+----------------------
+- complete deck_tools suite: 142/142 passed
+- focused image-transition-cache suite: 2/2 passed
+- Python byte compilation: passed
+- Ruff: passed
+- shell syntax: passed
+- git diff whitespace check: passed
+- optimized Linux executable: linked successfully
+
+CLAIM BOUNDARY
+--------------
+PROVEN: This exact candidate improves the measured warm scene from about 24.4 to
+27.1 unique guest frames/s without lowering visual settings.
+
+PROVEN: The candidate removes the sampled CopySparseMemory top frame and reduces
+sampled mutex-unlock residency while preserving clean exits and zero warm compiles.
+
+INFERENCE: Avoiding redundant copies under the guest-VMA lock is the principal cause
+of the gain. The census and shifted CPU samples support that mechanism.
+
+UNKNOWN: Interactive traversal, combat, cutscenes, touch/QTE, audio, long-session,
+and broad game correctness still need human-path validation.
+
+UNKNOWN: Second Son still registers a 1920x1080 game buffer in this path. 8K/120 host
+presentation has been proven separately, but this is not native 8K or 120-FPS gameplay.
+
+NEXT: Attribute the newly exposed page-protection and NVIDIA-driver samples, then
+continue controller/QTE correctness and texture/mod activation without reducing image
+quality.
+
+BLOCKER: None for the next bounded local Linux performance experiment.
+
+AI ASSISTANCE DISCLOSURE
+------------------------
+This implementation, experiment design, analysis, and receipt were developed with AI
+coding assistance under human direction. Claims are limited to the hash-bound local
+Linux/Bazzite evidence above.
