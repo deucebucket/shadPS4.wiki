@@ -1,0 +1,73 @@
+inFAMOUS Second Son Bazzite Release/O3 tuning checkpoint
+========================================================
+Date: 2026-08-24
+Issue: https://github.com/deucebucket/shadPS4/issues/146
+Branch revision: 78d197f7cc6137c039ac59e3c1bbeaf38824f0ee
+
+EXACT ARTIFACTS
+---------------
+Accepted control SHA-256:
+02b2b43cf7e59c70d0d1259f521292e0d84f35dbc1fdce7d33a76cbb1b3bdd26
+
+Experimental Release/O3 candidate SHA-256:
+e88747009a49cc55d5dc5fe5b2a7c440bb351cca7f1588a045cb35170a40db03
+
+The candidate embedded clean revision v.0.18.0-224-g78d197f7. Its requested
+Release flags were -O3 -DNDEBUG -march=znver3 -mtune=znver3. Verification of
+the effective shadPS4 compile command found the project-added -march=x86-64-v3
+after -march=znver3. GCC therefore used x86-64-v3 ISA targeting with Zen 3
+tuning. This receipt does not describe the candidate as a fully native Zen 3
+ISA build.
+
+MATCHED FOUR-RUN BRACKET
+------------------------
+All runs used the same isolated title profile, 633-pipeline seed, 1920x1080
+guest buffer, 2560x1440 host output, 60 Hz vblank target, Precise readbacks,
+readback budget 128, FSR plus RCAS attenuation 0, and Mailbox presentation.
+Values are means of the final 15 one-second guest-cadence intervals.
+
+C1 accepted control:       26.769333 FPS
+A1 Release/O3 candidate:   27.012733 FPS
+A2 Release/O3 candidate:   27.088733 FPS
+C2 accepted control:       26.996200 FPS
+
+Control mean:              26.882767 FPS
+Candidate mean:            27.050733 FPS
+Delta:                      0.167966 FPS / 0.6248 percent
+
+CORRECTNESS AND CACHE GATES
+---------------------------
+Every bracket run:
+- exited with emulator status 0;
+- left the live Steam profile unchanged;
+- preloaded 633 pipelines;
+- compiled zero guest graphics pipelines, compute pipelines, and shaders;
+- regenerated no cache; and
+- recorded zero fatal, device-loss, or segmentation-fault matches.
+
+CPU ATTRIBUTION CHECKPOINT
+--------------------------
+A separate non-invasive ten-second per-thread CPU-time census on the accepted
+binary found shadPS4:GpuComm at 93.5 percent of one logical core and Game:Main
+at 92.1 percent. Five JobWorker threads each used about 12.6 to 12.9 percent;
+Present used 1.1 percent. This proves a two-thread CPU ceiling in the observed
+scene rather than a GPU or VRAM ceiling.
+
+An attempted ptrace sampler for Game:Main is rejected as evidence. Attaching
+and detaching interfered with shadPS4's intentional SIGSEGV-based memory
+tracking and produced an artificial apparent stall. Future Game:Main profiling
+must preserve SIGSEGV delivery and emulator signal semantics.
+
+DECISION
+--------
+Do not deploy the Release/O3 tuning candidate. The measured 0.6248 percent
+gain is within run variance and is not material. Keep the accepted persistent
+clean-read-reuse executable as the Steam target. Issue #146 remains open for
+a verified true Zen 3 ISA candidate followed by the same bracket.
+
+CLAIM BOUNDARY
+--------------
+This evidence applies only to the recorded warm unattended scene. It does not
+claim whole-game correctness, 60 or 120 guest FPS, or native 4K/8K rendering.
+The title still registers a 1920x1080 guest buffer; 8K/120 remains a host-output
+stress envelope and a direction for discovering bottlenecks.

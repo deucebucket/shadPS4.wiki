@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 3:35 PM CDT**
+Last updated: **2026-08-24, 4:13 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -45,8 +45,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
   `userfaultfd` backend: it froze before guest buffer registration while the safe control reached
   frames and exited 0. A follow-up default-off CPU-hot-page prototype was also rejected after its
-  threshold-4 leg stopped guest flips for 14 consecutive intervals. 120 FPS and 8K remain
-  aspirational stress targets, not measured gameplay claims.
+  threshold-4 leg stopped guest flips for 14 consecutive intervals. A clean Release/O3 plus Zen 3
+  tuning bracket then measured only +0.6248%, so the accepted Steam binary remains selected. The
+  observed scene is limited by nearly saturated `Game:Main` and `shadPS4:GpuComm` threads, not by
+  the RTX 3090's VRAM. 120 FPS and 8K remain aspirational stress targets, not measured gameplay
+  claims.
 
 ![Exact final partial-image transition cache proof at 24 FPS](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-image-transition-cache-proof.png)
 
@@ -77,6 +80,12 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
   issue #144 reduces mutex-unlock top-PC residency from 20/80 to 13/80 while raising the measured
   scene to 27.1262 guest FPS.
+- **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
+  bracketing controls (+0.6248%), so it was not deployed. Effective-command inspection also proved
+  the candidate retained the project's final x86-64-v3 ISA target; [issue
+  #146](https://github.com/deucebucket/shadPS4/issues/146) remains open for a verified true Zen 3
+  build. A ten-second CPU census measured `Game:Main` and `shadPS4:GpuComm` near one saturated core
+  each; the naive ptrace Game-thread sample is rejected because it disturbed SIGSEGV tracking.
 - **Proven:** the existing optional Linux `userfaultfd` backend is rejected on Bazzite as well as
   Steam Deck. The desktop candidate preloaded all 633 pipelines but produced zero guest cadence
   samples and timed out with status 124; its matched signal-tracking control registered 1920×1080
