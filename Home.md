@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 5:31 PM CDT**
+Last updated: **2026-08-24, 6:24 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -33,7 +33,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   Commit [`a8f6e90d`](https://github.com/deucebucket/shadPS4/commit/a8f6e90dc3cb8b706a4368be818764b564ed0d32)
   addresses [issue #147](https://github.com/deucebucket/shadPS4/issues/147) by persisting the ten
   repeat host tiling shaders. A matched warm launch loaded all ten with zero glslang calls while
-  retaining 676 preloaded guest pipelines and clean shutdown.
+  retaining 676 preloaded guest pipelines and clean shutdown. Commit
+  [`17859ca0`](https://github.com/deucebucket/shadPS4/commit/17859ca0) addresses [issue
+  #148](https://github.com/deucebucket/shadPS4/issues/148) with an atomic reader fast path for the
+  memory-manager VMA lock. Exact warmed sampling reduced GpuComm `pthread_mutex_unlock` residency
+  from 17.00% to 1.57%, a 90.8% normalized reduction.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
@@ -41,12 +45,14 @@ Every major result includes an **RR — Really Readable rundown** first, followe
 - **Why:** repeated texture bindings were walking up to 12,288 per-subresource state entries only
   to prove an identical read transition needed no barrier. An exact generation seal now skips that
   work while retaining writes and every invalidated synchronization path. Repeated small clean
-  reads were then recopying data despite an identical current persistent buffer; the new guarded
-  reuse removes that copy without weakening dirty or write paths.
+  reads were then recopying data despite an identical current persistent buffer; the guarded reuse
+  removes that copy without weakening dirty or write paths. Read-only fallback copies were also
+  paying for a host mutex and condition-variable protocol on every VMA reader entry and exit; the
+  new atomic fast path retains exclusion and reader-first behavior without that uncontended churn.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit remain. The current exact candidate measures about 27.1 guest FPS in the unattended scene;
-  remaining mutex traffic, resource binding, driver work, and genuinely GPU-dirty synchronization
-  are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
+  exit remain. The current atomic-lock bracket measured a neutral 27.95 versus 27.96 tail guest
+  FPS; `StreamBuffer::Commit`, resource binding, driver work, and genuinely GPU-dirty
+  synchronization are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
   `userfaultfd` backend: it froze before guest buffer registration while the safe control reached
   frames and exited 0. A follow-up default-off CPU-hot-page prototype was also rejected after its
   threshold-4 leg stopped guest flips for 14 consecutive intervals. A clean Release/O3 plus Zen 3
@@ -79,12 +85,14 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 
 ### Current limits and open work
 
-- **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, and 2 focused
-  image-transition-cache tests locally on Linux. The exact logging-fix binary reduced filtered
+- **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, 2 focused
+  image-transition-cache tests, and 5 focused atomic-lock tests locally on Linux. The exact logging-fix binary reduced filtered
   thread-name calls by 99.48%; the project-local cache preloads 633 pipelines with zero guest
   compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
   issue #144 reduces mutex-unlock top-PC residency from 20/80 to 13/80 while raising the measured
-  scene to 27.1262 guest FPS.
+  scene to 27.1262 guest FPS. Issue #148 then reduces exact warmed GpuComm
+  `pthread_mutex_unlock` residency from 17.00% to 1.57%. Its alternating bracket improved
+  post-load guest FPS by 1.24%, while the settled tail remained neutral.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue

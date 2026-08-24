@@ -1,6 +1,50 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 4:48 PM CDT**
+Last updated: **2026-08-24, 6:24 PM CDT**
+
+## Atomic VMA reader lock — issue #148 / PR #139 — 2026-08-24, 6:24 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** an exact warmed GpuComm profile attributed 274 of 297
+  `pthread_mutex_unlock` samples to the read-only `StreamBuffer::Copy` fallback. The lock was the
+  guest virtual-memory map's reader path, which entered a host mutex even without contention.
+  Commit
+  [`17859ca0`](https://github.com/deucebucket/shadPS4/commit/17859ca0) gives only that
+  memory-manager lock an atomic reader fast path while preserving writer exclusion, reader-first
+  admission, recursive readers, try-lock behavior, and the existing timed guest pthread
+  implementation.
+- **What it means — Proven:** the matched candidate profile reduced GpuComm
+  `pthread_mutex_unlock` residency from 17.00% (297/1,747 samples) to 1.57% (35/2,232), a 90.8%
+  normalized reduction. The focused lock suite passes 5/5, the existing Deck suite passes 142/142,
+  sustained 8-reader/1-writer stress found zero invariant failures, and the portable optimized
+  Linux executable builds successfully.
+- **Performance boundary — Proven:** the exact alternating warmed bracket averaged 28.965 versus
+  28.610 guest FPS after load (+1.24%) and 38.195 versus 38.700 ms mean frame time (-1.30%). The
+  final tails were 27.95 versus 27.96 FPS and effectively identical in mean and p95 frame time.
+  This is retained as a CPU-efficiency fix, not a material end-to-end FPS claim.
+- **Why — Inference:** uncontended virtual-memory readers no longer serialize through a host
+  mutex and condition-variable protocol. The small post-load movement is directionally consistent
+  with that reduced overhead, but it remains close enough to run variance that the profiler proof
+  is the primary acceptance signal.
+- **Next / blocker — Unknown:** the candidate profile now places `StreamBuffer::Commit` at 14.38%
+  of GpuComm samples. Its exact inline/assembly attribution must be proven before proposing another
+  change. Traversal, combat, long-session, controller/QTE, audio, game-speed, and texture activation
+  gates remain open; none blocks the next bounded Linux investigation.
+
+| Gate | Exact control | Atomic-reader candidate | Result |
+|---|---:|---:|---|
+| GpuComm samples | 1,747 | 2,232 | Signal-safe profiles |
+| `pthread_mutex_unlock` | 297 (17.00%) | 35 (1.57%) | -90.8% normalized |
+| Post-load mean guest FPS | 28.610 | 28.965 | +1.24% |
+| Post-load mean frame time | 38.700 ms | 38.195 ms | -1.30% |
+| Tail mean guest FPS | 27.96 | 27.95 | Neutral |
+| Focused / Deck tests | — | 5/5 / 142/142 | Passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-atomic-vma-read-lock-proof.txt)
+contains the exact executable hashes, profile counts, four-run bracket, test gates, and claim
+boundary. It contains no owned game bytes, cache contents, save data, virtual addresses, or private
+paths. Its SHA-256 is `b15adbf7944bacc97adf2107165a8b525e4ec8f52d1133a123194917c9f444e5`.
 
 ## Persistent host tiling shader cache — issue #147 / PR #139 — 2026-08-24, 5:31 PM CDT
 

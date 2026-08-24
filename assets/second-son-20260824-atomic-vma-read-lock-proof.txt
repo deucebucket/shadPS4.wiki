@@ -1,0 +1,66 @@
+inFAMOUS Second Son atomic VMA reader lock proof
+Captured: 2026-08-24, 6:24 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/148
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Candidate commit: 17859ca0
+
+SCOPE
+- Only the core memory-manager VMA lock changes implementation.
+- The timed guest pthread rwlock keeps its existing implementation.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+EXACT BINARIES
+- Control SHA-256: c366be332126828bdb1dcddbfb3f92ec11467c545fc27405104ac7b28cd27c14
+- Candidate SHA-256: 86fdc55ee668b305cc5aee768e5e7c9ce82fe04f52f36aa01ad9349c0df618cd
+
+PROFILE ATTRIBUTION
+- Control GpuComm samples: 1,747
+- Control pthread_mutex_unlock: 297 (17.00%)
+- Control unlocks returning through StreamBuffer::Copy: 274/297
+- Candidate GpuComm samples: 2,232
+- Candidate pthread_mutex_unlock: 35 (1.57%)
+- Normalized pthread_mutex_unlock residency change: -90.8%
+- Candidate AtomicSharedFirstMutex::unlock_shared leaf: 48 (2.15%)
+- Next unproven candidate leaf: StreamBuffer::Commit, 321 (14.38%)
+
+CORRECTNESS AND BUILD GATES
+- Focused AtomicSharedFirstMutex suite: 5/5 passed
+- Existing Deck Python suite: 142/142 passed
+- Sustained stress: 8 readers, 1 writer, 5 seconds, 3,167,153 writes, zero invariant failures
+- Portable optimized Linux executable: built successfully
+- Existing unrelated module.cpp compiler warning: unchanged
+
+EXACT ALTERNATING WARMED BRACKET
+All four counted legs ran for 45 seconds, reached the same loaded 1920x1080 scene, exited status 0,
+preloaded 696 pipelines, compiled zero graphics/compute/guest shaders, regenerated no cache, and
+left the live title profile unchanged.
+
+Candidate A
+- Post-load: 29.09 FPS; mean 37.81 ms; p95 50.01 ms; 1% low 19.98 FPS
+- Tail: 28.30 FPS; mean 36.16 ms; p95 50.00 ms; 1% low 19.99 FPS
+
+Control A
+- Post-load: 28.93 FPS; mean 38.09 ms; p95 50.01 ms; 1% low 19.98 FPS
+- Tail: 27.91 FPS; mean 36.82 ms; p95 50.01 ms; 1% low 19.99 FPS
+
+Candidate B
+- Post-load: 28.84 FPS; mean 38.58 ms; p95 50.01 ms; 1% low 19.98 FPS
+- Tail: 27.60 FPS; mean 37.33 ms; p95 50.02 ms; 1% low 19.99 FPS
+
+Control B
+- Post-load: 28.29 FPS; mean 39.31 ms; p95 50.02 ms; 1% low 15.00 FPS
+- Tail: 28.01 FPS; mean 36.66 ms; p95 50.01 ms; 1% low 19.99 FPS
+
+AGGREGATE
+- Candidate/control post-load FPS: 28.965 / 28.610 (+1.2408%)
+- Candidate/control post-load mean frame time: 38.195 / 38.700 ms (-1.3049%)
+- Candidate/control tail FPS: 27.95 / 27.96 (-0.0358%; neutral)
+- Candidate/control tail mean frame time: effectively neutral (+0.0136%)
+- Tail p95 and 1% low: neutral
+
+DECISION
+Retain the atomic VMA reader path as a measured CPU-efficiency change. The primary acceptance
+signal is the 90.8% reduction in hot mutex-leaf residency. The small post-load movement is not a
+material end-to-end FPS claim, and the settled tail is neutral. StreamBuffer::Commit requires exact
+attribution before any follow-up change.
