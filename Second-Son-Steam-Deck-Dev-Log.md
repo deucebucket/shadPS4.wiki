@@ -1,6 +1,61 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 12:29 PM CDT**
+Last updated: **2026-08-24, 1:09 PM CDT**
+
+## Project-local warm pipeline cache — issue #142 / PR #139 — 2026-08-24, 1:09 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the isolated Bazzite runner had been copying the live Steam-profile
+  cache into every disposable run. The local branch binary rejected that profile as incompatible,
+  then repeatedly rebuilt 449 graphics and 181 compute pipelines plus 817 guest shaders. Commit
+  [`3c9d22a9`](https://github.com/deucebucket/shadPS4/commit/3c9d22a9880ccd596d671615c7f625a3ed4df822)
+  now prefers a hash-sealed project-local cache and atomically promotes only a complete cache from
+  a clean isolated capture. Steam's live shadPS4 profile remains read-only.
+- **What it means — Proven:** in the two-launch end-to-end proof, launch 1 promoted 633 pipelines
+  and launch 2 automatically selected `project-warm-cache`. Both preloaded all 633 and compiled zero
+  guest graphics pipelines, compute pipelines, or shaders. The real 2,274-file source and promoted
+  cache matched SHA-256 `372274736caa42a9c06c1a8910a429ef8471f33a7a0d2462d4d4c7c73a4094c2`.
+- **Why:** pipeline compatibility includes the tested binary/system profile. A disposable capture
+  can safely learn a compatible cache, but that work was previously thrown away instead of becoming
+  the next isolated run's read-only seed.
+- **Correctness proof — Proven:** both bounded launches exited 0 and recorded the live profile
+  unchanged. Eight focused tests reject incomplete, symlinked, and mid-copy-mutated candidates;
+  the full local Deck-tool suite passes 140/140. A cache with no new pipeline keys is not rewritten.
+- **Negative experiment retained — Proven:** a separate lock-free clean-region summary was rejected
+  and fully reverted. Across eight matched warm runs, the final five-second means were 21.7300 FPS
+  control versus 21.7400 candidate, while the candidate still sampled the same mutex 20/80 times
+  versus 18/80 control. The hot regions are genuinely GPU-dirty; no commit or performance claim was
+  kept.
+- **What happens next — Unknown:** cache persistence removes repeat launch compilation but does not
+  raise steady loaded throughput, which remains about 20–22 guest FPS in this unattended scene.
+  The next code gate is the measured `Image::GetBarriers`/transition path and genuinely dirty
+  `ObtainBuffer` synchronization, followed by interactive traversal/combat/input/audio validation.
+
+| Result | Control / old behavior | Accepted behavior | Decision |
+|---|---:|---:|---|
+| Guest pipeline compiles | 630 per incompatible cold run | 0 after 633-pipeline preload | Keep project cache |
+| Guest shader compiles | 817 | 0 | Keep project cache |
+| Worst observed startup hitch | about 1.55 s | 116.62 ms | Startup win only |
+| Live Steam profile | unchanged | unchanged | Isolation passed |
+| Dirty-region lock candidate, final 5 s | 21.7300 FPS | 21.7400 FPS | Reject as noise |
+
+### Evidence boundary
+
+| Classification | Statement | Evidence |
+|---|---|---|
+| **Proven** | Compatible project cache selection and promotion work across two real launches. | Exit-0 manifests, pipeline summaries, and identical cache digest |
+| **Proven** | No guest pipeline/shader compilation occurred after the compatible preload. | Two summaries: 633 preloaded; all three compile counts zero |
+| **Proven** | The clean-region locking candidate did not remove the hot mutex or produce a final-bin gain. | Eight-run A/B aggregate plus two 80-sample stack profiles |
+| **Inference** | Normal future captures should avoid the measured repeat compilation stall after one compatible run. | Same binary/profile selects the promoted cache automatically |
+| **Unknown** | Whether `Image::GetBarriers`, dirty-region tracking, or another GPU-command cost is the best next safe target. | Sampling identifies activity, not a behavior-preserving optimization |
+
+The public [plain-text receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-project-warm-cache-proof.txt)
+contains the exact counts, hashes, run decisions, negative-result aggregate, and claim boundary without
+owned game data or private filesystem paths. Its SHA-256 is
+`b132bcbb6b397d227ff666c43f50840a8874855514b6263b1dc0d05536387c3b`. This milestone improves
+launch consistency; it does not claim 4K/8K native rendering, 120 FPS gameplay, or higher steady
+FPS.
 
 ## Filtered logging removed from the GPU hot path — issue #141 / PR #139 — 2026-08-24, 12:29 PM CDT
 

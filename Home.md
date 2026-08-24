@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 10:45 AM CDT**
+Last updated: **2026-08-24, 1:09 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -20,17 +20,22 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   #135](https://github.com/deucebucket/shadPS4/pull/135) adds phase-aware MangoHud summaries so
   startup is not mistaken for gameplay. Reviewed [PR
   #138](https://github.com/deucebucket/shadPS4/pull/138) then merged the 128-operation budget as a
-  CUSA00223-only setting at integration commit `8086ffb4`.
-- **What it means:** the desktop path is visually correct in the captured scene, has a warm cache,
-  and now applies the measured readback improvement through the normal title profile. This is a
-  meaningful platform milestone, not a claim that the game is flawless.
+  CUSA00223-only setting at integration commit `8086ffb4`. Draft [PR
+  #139](https://github.com/deucebucket/shadPS4/pull/139) now also removes filtered logging work from
+  the GPU hot path and fixes [issue #142](https://github.com/deucebucket/shadPS4/issues/142): a
+  hash-sealed project-local cache preloaded 633 pipelines with zero guest pipeline/shader compiles
+  on its automatic second launch, without writing to Steam's live profile.
+- **What it means:** the desktop path is visually correct in the captured scene, has a reusable
+  same-binary warm cache, and now applies the measured readback improvement through the normal title
+  profile. This is a meaningful platform milestone, not a claim that the game is flawless.
 - **Why:** the current dominant cost is not shader compilation or the readback copy itself. A
   Precise-readback request can inherit a large command-buffer backlog. Submitting accumulated work
   earlier, without waiting, reduces the later completion stall.
 - **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit, and a fresh exact-candidate screenshot remain. Issue #137 owns the native-resolution,
-  scaling, 4K/8K, and high-refresh matrix. 120 FPS and 8K are aspirational stress targets, not
-  measured claims.
+  exit, and a fresh exact-candidate screenshot remain. The slow loaded phase now measures about
+  20–22 guest FPS in the unattended scene; image transitions and genuinely GPU-dirty buffer
+  synchronization are the next attribution gates. 120 FPS and 8K remain aspirational stress
+  targets, not measured gameplay claims.
 
 ![Bazzite compressed-1D render proof](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-bazzite-compressed-1d-proof.png)
 
@@ -53,9 +58,9 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 
 ### Current limits and open work
 
-- **Proven:** the shared-settings implementation passed a coherent 2,284-action optimized Linux
-  build, 76 settings tests, 131 `deck_tools` tests, PR-scoped clang-format, and review with no
-  blocking findings.
+- **Proven:** the current line passes 78 settings tests and 140 `deck_tools` tests locally on Linux.
+  The exact logging-fix binary reduced filtered thread-name calls by 99.48%, and the project-local
+  cache E2E preloaded 633 pipelines with zero guest pipeline/shader compiles on both launches.
 - **Proven:** the synthetic spray/swipe controller helpers are retained. Broader touchpad and QTE
   coverage still needs explicit user-path validation.
 - **Proven:** guarded XPPS probing, extraction, classification, DDS export, round-trip checks, and
@@ -70,7 +75,7 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   completeness, and safe modding—not merely reaching gameplay.
 
 Full measurements and decision history are in the [Second Son Dev
-Log](Second-Son-Steam-Deck-Dev-Log#bazzite-readback-budget-integration-merged--pr-138--2026-08-24-1045-am-cdt).
+Log](Second-Son-Steam-Deck-Dev-Log#project-local-warm-pipeline-cache--issue-142--pr-139--2026-08-24-109-pm-cdt).
 
 ## Historical Steam Deck status
 

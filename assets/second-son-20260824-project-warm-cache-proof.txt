@@ -1,0 +1,50 @@
+inFAMOUS Second Son Bazzite project-local warm-cache proof
+Recorded: 2026-08-24 13:09 CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/142
+Draft PR: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: 3c9d22a9880ccd596d671615c7f625a3ed4df822
+
+Prior default behavior
+- Every isolated run seeded the live Steam-profile title cache.
+- The local test binary rejected that cache profile as incompatible and regenerated it.
+- One 30-second cold capture compiled 449 graphics and 181 compute pipelines (630 total).
+- It also compiled 817 guest shaders.
+- Worst observed startup frame time was approximately 1.55 seconds.
+
+Same-binary warm behavior before the code change
+- A cache produced by the same local binary preloaded 630 pipelines.
+- Guest graphics-pipeline compiles: 0
+- Guest compute-pipeline compiles: 0
+- Guest shader compiles: 0
+- Worst observed startup frame time: 116.62 ms
+- Ten detiler shaders remained outside the guest pipeline-cache path.
+- Steady loaded-scene throughput remained about 20-22 guest FPS.
+
+Implementation end-to-end proof
+- Exact executable SHA-256: b2daafb47298d930c75cb72100e883d4af0ad4853cdbfba65cda36a13c5f9407
+- First bounded launch used an explicit compatible seed and promoted 633 pipelines.
+- Second bounded launch used no seed override and selected project-warm-cache.
+- Both launches preloaded 633 pipelines.
+- Both launches compiled 0 guest graphics pipelines, 0 guest compute pipelines, and 0 guest shaders.
+- Both launches exited 0 and recorded live-profile-unchanged=true.
+- Promoted cache inventory: 2,274 files, 633 pipeline keys, profile.bin present, safe flat layout.
+- Isolated-source/promoted-cache SHA-256: 372274736caa42a9c06c1a8910a429ef8471f33a7a0d2462d4d4c7c73a4094c2
+- A second identical promotion was retained as unchanged rather than rewritten.
+- Local deck_tools suite: 140/140 passed.
+- Focused cache-manager tests: 8/8 passed.
+
+Rejected sustained-runtime experiment
+- An atomic clean-region summary attempted to bypass RegionManager locking for clean GPU regions.
+- Eight matched warm-cache runs averaged 21.9275 versus 22.4100 FPS in MangoHud final-ten-second means.
+- Final five-second bins averaged 21.7300 versus 21.7400 FPS.
+- Direct final-ten guest cadence averaged 21.3754 versus 21.5499 FPS.
+- GpuComm stack samples still landed in pthread_mutex at 20/80 with the candidate versus 18/80 control.
+- ObtainBuffer appeared in 32/80 candidate stacks.
+- Decision: rejected and reverted; no issue, commit, or PR was created for the candidate.
+
+Claim boundary
+- Proven: compatible cache persistence removes repeat guest pipeline/shader compilation from comparable captures.
+- Proven: project-local promotion does not write to the live Steam profile.
+- Inference: normal launches should avoid the measured repeat startup compilation stall after the first compatible capture.
+- Not proven: any sustained gameplay-FPS gain from cache persistence.
+- Unknown: the best safe optimization for genuinely GPU-dirty buffer tracking and Image::GetBarriers.
