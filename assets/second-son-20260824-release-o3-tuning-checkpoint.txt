@@ -12,6 +12,12 @@ Accepted control SHA-256:
 Experimental Release/O3 candidate SHA-256:
 e88747009a49cc55d5dc5fe5b2a7c440bb351cca7f1588a045cb35170a40db03
 
+True-native Release/O3 candidate SHA-256:
+e9fada5047e288a4b3f1617fd00879c1a5d58cee09d0135d59c35299dd2e028e
+
+Benchmark-only final-flag compiler launcher SHA-256:
+3b73c51e42f8e654932059c4c60b3006335a6c3ee71a48f5befa03de7d158f29
+
 The candidate embedded clean revision v.0.18.0-224-g78d197f7. Its requested
 Release flags were -O3 -DNDEBUG -march=znver3 -mtune=znver3. Verification of
 the effective shadPS4 compile command found the project-added -march=x86-64-v3
@@ -45,6 +51,26 @@ Every bracket run:
 - regenerated no cache; and
 - recorded zero fatal, device-loss, or segmentation-fault matches.
 
+TRUE-NATIVE FOLLOW-UP
+---------------------
+A local benchmark-only compiler launcher appended -march=znver3 and
+-mtune=znver3 after the repository's portable architecture flag. Shared
+source and build defaults were unchanged. Longer warm-ups expanded the
+observed scene cache to 676 pipelines. The final bracket used that exact
+676-entry seed on every leg and recorded zero guest compiles.
+
+C1 accepted control:       26.659733 FPS
+A1 true-native candidate:  26.226333 FPS
+A2 true-native candidate:  26.842733 FPS
+C2 accepted control:       26.664867 FPS
+
+Control mean:              26.662300 FPS
+Candidate mean:            26.534533 FPS
+Delta:                     -0.127767 FPS / -0.4792 percent
+
+Every final run exited 0, left the live Steam profile unchanged, regenerated
+no cache, and recorded zero fatal, device-loss, or segmentation-fault matches.
+
 CPU ATTRIBUTION CHECKPOINT
 --------------------------
 A separate non-invasive ten-second per-thread CPU-time census on the accepted
@@ -60,10 +86,12 @@ must preserve SIGSEGV delivery and emulator signal semantics.
 
 DECISION
 --------
-Do not deploy the Release/O3 tuning candidate. The measured 0.6248 percent
-gain is within run variance and is not material. Keep the accepted persistent
-clean-read-reuse executable as the Steam target. Issue #146 remains open for
-a verified true Zen 3 ISA candidate followed by the same bracket.
+Do not deploy either Release/O3 candidate. The tuning-only gain of 0.6248
+percent was within run variance, and the verified true-native candidate
+regressed the paired mean by 0.4792 percent. Keep the accepted persistent
+clean-read-reuse executable as the Steam target. Issue #146 is closed not
+planned; future work should target measured emulator behavior instead of
+compiler ISA selection.
 
 CLAIM BOUNDARY
 --------------

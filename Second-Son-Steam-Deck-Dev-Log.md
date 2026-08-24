@@ -1,8 +1,8 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 4:13 PM CDT**
+Last updated: **2026-08-24, 4:48 PM CDT**
 
-## Release/O3 tuning stays experimental — issue #146 — 2026-08-24, 4:13 PM CDT
+## Release/O3 and true Zen 3 builds rejected — issue #146 — 2026-08-24, 4:48 PM CDT
 
 ### RR — Really Readable rundown
 
@@ -14,6 +14,11 @@ Last updated: **2026-08-24, 4:13 PM CDT**
   C-A-A-C bracket averaged 26.882767 guest FPS for the accepted control and 27.050733 for the
   candidate, only +0.6248%. Every run exited 0, preserved the live profile, preloaded 633 pipelines,
   compiled zero guest pipelines/shaders, regenerated no cache, and recorded no fatal match.
+- **True-native follow-up — Proven:** a hashed benchmark-only compiler launcher then placed
+  `-march=znver3 -mtune=znver3` last without changing shared source. After longer warm-ups expanded
+  the scene seed to 676 pipelines, a second C-A-A-C bracket measured 26.662300 control versus
+  26.534533 native guest FPS, **−0.4792%**. All four final legs exited 0, compiled nothing, preserved
+  the live profile, and recorded no fatal match.
 - **Why — Inference:** O3 and host-specific scheduling do not materially relieve this scene's two
   serialized hot threads. A separate ten-second CPU census measured `shadPS4:GpuComm` at 93.5% of
   one logical core and `Game:Main` at 92.1%; the RTX 3090 and its 24 GB VRAM are not the measured
@@ -21,9 +26,9 @@ Last updated: **2026-08-24, 4:13 PM CDT**
 - **Profiler correction — Proven:** a later ptrace attempt against `Game:Main` is rejected. Attach
   and detach disturbed the emulator's intentional SIGSEGV memory-tracking path and created an
   artificial apparent stall. No hotspot claim is taken from that run.
-- **Decision — Proven:** keep the accepted persistent-read-reuse binary as Steam's target. Keep
-  [issue #146](https://github.com/deucebucket/shadPS4/issues/146) open for a build whose final
-  architecture flag is verified as Zen 3 before running the same bracket.
+- **Decision — Proven:** keep the accepted persistent-read-reuse binary as Steam's target. Both
+  compiler candidates are rejected, and [issue
+  #146](https://github.com/deucebucket/shadPS4/issues/146) is closed not planned.
 - **Next / blocker — Unknown:** signal-safe Game-thread attribution and host detiler first-use
   stutter remain useful CPU lanes. Interactive traversal/combat, controller/touch/QTE, audio, and
   long-session proof are still required. There is no blocker to continued local Linux work.
@@ -33,6 +38,12 @@ Last updated: **2026-08-24, 4:13 PM CDT**
 | Accepted control | 26.769333 | 26.996200 | 26.882767 FPS |
 | Release/O3 + Zen 3 tuning | 27.012733 | 27.088733 | 27.050733 FPS |
 | Difference |  |  | **+0.6248%** |
+
+| True-native final-15 guest cadence | Run 1 | Run 2 | Mean |
+|---|---:|---:|---:|
+| Accepted control | 26.659733 | 26.664867 | 26.662300 FPS |
+| Release/O3 + final Zen 3 target | 26.226333 | 26.842733 | 26.534533 FPS |
+| Difference |  |  | **−0.4792%** |
 
 The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-release-o3-tuning-checkpoint.txt)
 records exact hashes, compiler-flag order, the balanced bracket, safety gates, CPU census, rejected
