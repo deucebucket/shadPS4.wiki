@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 7:32 PM CDT**
+Last updated: **2026-08-24, 8:51 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -53,11 +53,14 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   Commit [`e54a96d9`](https://github.com/deucebucket/shadPS4/commit/e54a96d9) then addresses [issue
   #152](https://github.com/deucebucket/shadPS4/issues/152) by committing lowered compute
   shared-memory Stream reservations before descriptor binding, fixing an omission also present on
-  current upstream `main`.
-- **What it means:** the desktop path is visually correct in the captured scene, has a reusable
+  current upstream `main`. Commit [`e7c03042`](https://github.com/deucebucket/shadPS4/commit/e7c03042)
+  addresses [issue #153](https://github.com/deucebucket/shadPS4/issues/153) by moving unchanged
+  stream-bound detection completely to submission. The old per-commit leaf fell from 219/1,362
+  GpuComm samples (16.08%) to zero while the local Linux gates remained green.
+- **What it means:** the desktop path is visually correct in the captured intro/crash-site scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
-  platform milestone, not a claim that the game is flawless.
+  platform milestone, not a claim about city performance or that the game is flawless.
 - **Why:** repeated texture bindings were walking up to 12,288 per-subresource state entries only
   to prove an identical read transition needed no barrier. An exact generation seal now skips that
   work while retaining writes and every invalidated synchronization path. Repeated small clean
@@ -65,8 +68,9 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   removes that copy without weakening dirty or write paths. Read-only fallback copies were also
   paying for a host mutex and condition-variable protocol on every VMA reader entry and exit; the
   new atomic fast path retains exclusion and reader-first behavior without that uncontended churn.
-- **What happens next — Unknown:** moving traversal, combat, long-session, input/QTE, audio, clean
-  exit remain. The cursor-correction bracket measured 27.810 versus 28.395 tail guest FPS and does
+- **What happens next — Unknown:** the game has not reached the city in this evidence set. City
+  traversal, crowds, combat, smoke/particles, rapid camera movement, long-session, input/QTE,
+  audio, and clean exit remain. The cursor-correction bracket measured 27.810 versus 28.395 tail guest FPS and does
   not support a performance claim. High-frequency scheduler-tick reads, resource binding, driver work, and genuinely GPU-dirty
   synchronization are the next attribution gates. A matched desktop A/B has now also rejected the optional Linux
   `userfaultfd` backend: it froze before guest buffer registration while the safe control reached
@@ -101,8 +105,8 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
 
 ### Current limits and open work
 
-- **Proven:** the current line passes 78 settings tests, 142 `deck_tools` tests, 2 focused
-  image-transition-cache tests, 5 focused atomic-lock tests, and 2 focused stream-watch tests locally
+- **Proven:** the current line passes 78 settings tests, 143 `deck_tools` tests, 2 focused
+  image-transition-cache tests, 5 focused atomic-lock tests, and 5 focused stream-watch tests locally
   on Linux. The exact logging-fix binary reduced filtered
   thread-name calls by 99.48%; the project-local cache preloads 633 pipelines with zero guest
   compilation; exact-final GpuComm sampling reduced `Image::GetBarriers` from 7/80 to 1/80; and
@@ -131,6 +135,14 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   143/143, the optimized Linux build passes, and the exact binary smoke preloaded 615 pipelines
   with zero compiles/regenerations and clean exit. A temporary first-hit probe observed zero fallback
   binds in this loaded scene, so no Second Son visual or performance effect is claimed.
+- **Proven:** issue #153 moves the remaining unchanged-bound check from every stream-buffer commit
+  to submission. Its exact committed binary passes 5/5 focused stream tests and 143/143 Deck tests,
+  preloads 633 pipelines with zero compiles/regenerations, exits 0, and leaves the live profile
+  unchanged. Hardware sampling removes the old 16.08% GpuComm leaf completely; the warm intro
+  bracket moves +1.72% with neutral median/p95, so only a bounded CPU-efficiency claim is retained.
+- **Unknown:** all current Bazzite performance captures are from the intro/crash-site workload.
+  Performance in the city, crowds, combat, smoke/particles, and rapid camera movement is unproven
+  and may shift from CPU-command limits toward driver or GPU limits.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue
@@ -210,6 +222,7 @@ Main shortcut identity: `inFAMOUS Second Son (shadPS4 Deck)` → unsigned AppID 
 
 ## Where to follow progress
 
+- [Current Bazzite handoff](https://github.com/deucebucket/shadPS4/blob/perf/second-son-fidelity-refresh/deck_tools/SECOND_SON_HANDOFF.md) — exact branch, proof boundaries, deployment gap, and resume order
 - [Second Son Steam Deck Dev Log](Second-Son-Steam-Deck-Dev-Log) — chronological results, screenshots, benchmarks, rejected experiments, and next steps
 - [Milestone issue #4](https://github.com/deucebucket/shadPS4/issues/4) — overall Deck acceptance criteria
 - [Readback optimization issue #11](https://github.com/deucebucket/shadPS4/issues/11) — current performance bottleneck

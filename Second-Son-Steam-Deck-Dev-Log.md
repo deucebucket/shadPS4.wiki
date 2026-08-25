@@ -1,6 +1,50 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 8:10 PM CDT**
+Last updated: **2026-08-24, 8:51 PM CDT**
+
+## Submission-side stream-bound recorder — issue #153 / PR #139 — 2026-08-24, 8:51 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** commit
+  [`e7c03042`](https://github.com/deucebucket/shadPS4/commit/e7c03042) moves unchanged stream-bound
+  detection off every high-frequency `StreamBuffer` commit and performs it once when the scheduler
+  assigns the exact Vulkan submission tick. The coherent path stays inline, the non-coherent flush
+  remains intact, and ring wrap resets the recorder after recording the old region.
+- **Correctness — Proven:** the focused stream-watch suite passes 5/5, the atomic-reader-lock suite
+  passes 5/5, the complete Deck suite passes 143/143, whitespace checks pass, and the complete
+  optimized Linux executable links with `-O2 -g -DNDEBUG`.
+- **Runtime safety — Proven:** exact committed binary SHA-256
+  `68d12a41294bd56caaf0117c4583f4cae821a58a7303221d1adf3d6508c53f7c` embeds
+  `v.0.18.0-237-ge7c03042`. Its isolated smoke preloaded 633 pipelines, compiled/regenerated
+  nothing, exited 0, and left the live title profile unchanged.
+- **Profiler result — Proven:** the warm baseline placed 219/1,362 GpuComm hardware-cycle samples
+  (16.08%) in the old `StreamBuffer::Commit` leaf, including 218 at its per-commit bound
+  accumulation. The candidate captured 1,373 GpuComm samples with zero in the old Commit,
+  non-coherent slow path, or recorder leaf. Both profiles lost zero samples.
+- **Performance boundary — Proven:** two warm controls averaged 29.07 post-load guest FPS and two
+  candidates averaged 29.57 (+1.72%). Median remained about 30 FPS and p95 about 50 ms. A sensor
+  glitch in one control and a single candidate FPS outlier reject mean-frame-time and dramatic
+  throughput claims.
+- **Why — Inference:** the targeted hot instruction is conclusively gone. The small FPS direction
+  supports retaining the cleanup but is not whole-game performance proof.
+- **Next / blocker — Unknown:** all runtime evidence is from the intro/crash-site workload before
+  the city. City traversal, crowds, combat, smoke/particles, rapid camera movement, cutscenes, and
+  longer play remain unmeasured. The next profile must come from that heavier workload.
+
+| Gate | Baseline | Candidate | Result |
+|---|---:|---:|---|
+| GpuComm hardware-cycle samples | 1,362 | 1,373 | Zero lost |
+| Old per-commit leaf | 219 (16.08%) | 0 | Removed |
+| Post-load mean guest FPS | 29.07 | 29.57 | +1.72%, directional |
+| Post-load median / p95 | about 30 / 50 ms | about 30 / 50 ms | Neutral |
+| Focused stream / Deck tests | — | 5/5 / 143/143 | Passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-stream-bound-recorder-proof.txt)
+contains the source and disassembly boundary, test/build gates, exact binary hash, isolated smoke,
+hardware profiles, warm bracket, outlier caveat, and intro-only claim boundary. It contains no
+owned game bytes, cache contents, save data, virtual addresses, or private paths. Its SHA-256 is
+`a93bc3cca819ab83cedaa2172bfc9493b3a4fe22599453cb7d831549f75843f1`.
 
 ## Shared-memory stream reservation — issue #152 / PR #139 — 2026-08-24, 8:10 PM CDT
 

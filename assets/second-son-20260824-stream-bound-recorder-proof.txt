@@ -1,0 +1,91 @@
+shadPS4 submission-side stream-bound recorder proof
+Captured: 2026-08-24, 8:51 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/153
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: e7c03042cd426ffed7d3e213226352031f69e462
+
+SCOPE
+- Move unchanged stream-bound detection off every StreamBuffer commit and perform it once when the
+  scheduler assigns the exact Vulkan submission tick.
+- Keep the coherent Commit path inline while retaining required flush/invalidate work for
+  non-coherent hosts.
+- This receipt covers an unattended intro/crash-site scene only. It does not cover city traversal,
+  crowds, combat, smoke/particles, rapid camera movement, cutscenes, or a long session.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+PROVEN SOURCE CHANGE
+- The previous PendingStreamBufferWatch helper still checked and branched on pending state for each
+  high-frequency Commit, even after scheduler-tick and watch-vector work moved to submission.
+- StreamBufferWatchRecorder now retains only the last recorded upper bound. Record() compares the
+  committed bound at submission, so repeated commits do not perform pending-watch bookkeeping.
+- StreamBuffer::Map tracks its mapped upper bound separately. Commit advances the authoritative
+  offset after the non-coherent slow path, and the coherent fast path remains inline.
+- Ring wrap records the old region before swapping watch storage, then resets the recorder for the
+  new ring region.
+- Optimized disassembly no longer contains the old StreamBuffer::Commit symbol or its sampled
+  per-commit bound-accumulation instruction.
+
+CORRECTNESS AND BUILD GATES
+- Focused stream-watch tests: 5/5 passed, including ring-wrap recorder reset.
+- Focused atomic-reader-lock tests: 5/5 passed.
+- Complete Deck Python suite: 143/143 passed.
+- Whitespace check: passed.
+- Complete optimized Linux executable: linked successfully with -O2 -g -DNDEBUG.
+
+EXACT COMMITTED BINARY
+- SHA-256: 68d12a41294bd56caaf0117c4583f4cae821a58a7303221d1adf3d6508c53f7c.
+- Embedded description: v.0.18.0-237-ge7c03042.
+
+EXACT COMMITTED-BINARY SMOKE
+- Warm pipelines preloaded: 633.
+- Graphics pipeline compiles: 0.
+- Compute pipeline compiles: 0.
+- Guest shader compiles: 0.
+- Cache regenerations: 0.
+- Emulator exit status: 0.
+- Live title profile unchanged: true.
+- Pipeline summary SHA-256:
+  f4737343b1ff27e5d5bc55482045d8a02d088acac27c68aa8b2da6caf4345793.
+- Performance summary SHA-256:
+  7a11f97cfe771350c2af841ca8341075079c6836f5e36144591046b967e942e6.
+
+HARDWARE-CYCLE PROFILE
+- The project-local Linux sampler opened per-thread user-space hardware-cycle counters at 50 Hz,
+  began after a 12-second warm-up, captured all 48 emulator threads, and lost zero samples.
+- Baseline raw profile SHA-256:
+  611ce68cbda8ec096daa14cfbb0e4c80a14c316c8bf1999c8a8008fb3a4fc0fd.
+- Candidate raw profile SHA-256:
+  4be0708d8b19d7e3c86d278c1a0644bf4d121bde4075e0c13dd6e523e21750a2.
+- Baseline captured 4,389 total samples and 1,362 GpuComm samples. StreamBuffer::Commit held
+  219/1,362 GpuComm samples (16.08%); 218 landed on the per-commit bound accumulation.
+- Candidate captured 4,263 total samples and 1,373 GpuComm samples. The old Commit leaf,
+  CommitNonCoherent, and recorder leaf each held zero samples.
+- The candidate profiler executable was frozen before the implementation commit was created. Its
+  source contains the committed change, its SHA-256 is
+  ae02d6c692cbf8578a9eebcd8d18c5f6f7fa89c694a79453cafbeda287664dd0, and its embedded description
+  names the prior revision. The exact committed binary above supplies the final-revision smoke.
+
+WARM INTRO BRACKET
+- Every accepted leg used an isolated warm cache, compiled/regenerated nothing, exited 0, and left
+  the live title profile unchanged.
+- Two controls averaged 29.07 post-load guest FPS. Two candidates averaged 29.57, a directional
+  +1.72% change. Post-load median remained about 30 FPS and p95 remained about 50 ms.
+- One control had a MangoHud startup sensor glitch and one candidate had a single FPS outlier.
+  Mean frame-time and dramatic throughput claims are therefore rejected.
+
+DECISION
+Retain the change because it removes a measured high-frequency CPU instruction from the serialized
+GPU command lane, preserves the stream-watch and ring-wrap invariants, passes the local Linux gates,
+and is runtime-clean. The small FPS direction supports the change but is not treated as a material
+whole-game throughput gain.
+
+UNKNOWN / NEXT
+- All runtime evidence in this receipt is from the intro/crash-site workload before reaching the
+  city. City traversal, crowds, combat, smoke/particles, rapid camera movement, and longer play may
+  shift the limit toward different CPU paths, NVIDIA driver work, or the GPU itself.
+- The candidate profile next concentrates in NVIDIA driver work, memcpy, buffer binding, and a
+  memory-tracker mutex. The mutex signal needs a repeated exact-revision profile before it becomes
+  another implementation issue.
+- Interactive controller/touch/QTE behavior, audio, game speed, texture activation, and normal
+  user-requested exit remain branch-level acceptance gates.
