@@ -1,6 +1,53 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 6:45 PM CDT**
+Last updated: **2026-08-24, 7:32 PM CDT**
+
+## Submit-boundary stream-watch batching — issue #150 / PR #139 — 2026-08-24, 7:32 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** a temporary runtime census measured 12,386,304 stream-buffer commits,
+  of which 12,348,229 (99.69%) extended the same command-buffer watch. The upload buffer measured
+  106,496 commits with 96,649 (90.75%) same-buffer extensions. Commit
+  [`0155d645`](https://github.com/deucebucket/shadPS4/commit/0155d645) defers the final bound until
+  the scheduler assigns the exact Vulkan submission tick. A ring-buffer wrap still records its
+  pending bound before watch arrays are swapped, preserving the wait/flush invariant.
+- **What it means — Proven:** the exact hardware-cycle profile no longer contains the old
+  `CurrentTick()` or watch-vector leaf. Its remaining concentrated leaf is the pending-bound store
+  at 345 of 2,511 GpuComm samples (13.74%). The exact binary is SHA-256
+  `63fa0a0c815dbbd54eb169157c49bb8668fa8dcdc554219f6ae314f459ddae8d`, embeds
+  `v.0.18.0-231-g0155d645`, exits 0, preloads 696 pipelines, compiles and regenerates nothing, and
+  leaves the live title profile unchanged.
+- **Performance boundary — Proven:** an alternating candidate-control-candidate-control bracket
+  averaged 29.40 versus 29.16 post-load FPS (+0.82%) and 28.27 versus 28.15 tail FPS (+0.43%). Tail
+  mean frame time improved from 36.42 to 36.24 ms (-0.49%); post-load mean frame time was noisy, and
+  post-load/tail p95 remained effectively identical at 50.00 ms. This is retained as a bounded CPU
+  efficiency change, not a material end-to-end FPS claim.
+- **Correctness — Proven:** the four focused stream-watch tests cover same-tick coalescing, full
+  storage, deferred final bounds, and retry after growth. Together with five atomic-lock tests the
+  focused suite passes 9/9; the existing Deck suite passes 142/142; the portable optimized Linux
+  target builds successfully.
+- **Why — Inference:** the high-frequency path now stores only the latest bound, while exact tick
+  assignment and vector growth happen once per submission. The small settled improvement is
+  directionally consistent with less bookkeeping but remains close to run variance.
+- **Next / blocker — Unknown:** the simple pending-bound store remains a concentrated leaf. Resource
+  binding and driver work are the next CPU attribution candidates. Interactive traversal, combat,
+  long-session, controller/QTE, audio, game-speed, and texture activation remain open; none blocks
+  another bounded Linux investigation.
+
+| Gate | Cursor-corrected control | Submit-batched candidate | Result |
+|---|---:|---:|---|
+| Hardware-cycle GpuComm samples | 2,516 | 2,511 | Zero lost |
+| Concentrated stream-watch leaf | `CurrentTick()` 383 (15.22%) | pending store 345 (13.74%) | Timeline/vector work removed |
+| Post-load mean guest FPS | 29.16 | 29.40 | +0.82% |
+| Tail mean guest FPS | 28.15 | 28.27 | +0.43% |
+| Tail mean frame time | 36.42 ms | 36.24 ms | -0.49% |
+| Focused / Deck tests | — | 9/9 / 142/142 | Passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-submit-boundary-watch-proof.txt)
+contains the executable/profile hashes, runtime census, four-run bracket, test gates, and claim
+boundary. It contains no owned game bytes, cache contents, save data, virtual addresses, or private
+paths. Its SHA-256 is `4697c3dc4de1ba4ed29c3ce17a4aaa72bd64188a690c0ffd6b8a122326057e42`.
 
 ## Stream-watch cursor correction — issue #149 / PR #139 — 2026-08-24, 6:45 PM CDT
 

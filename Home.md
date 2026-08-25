@@ -1,6 +1,6 @@
 # shadPS4 inFAMOUS Second Son development
 
-Last updated: **2026-08-24, 6:45 PM CDT**
+Last updated: **2026-08-24, 7:32 PM CDT**
 
 This wiki is the evidence-first development log for the `deucebucket/shadPS4` fork on the Steam
 Deck and the current Bazzite desktop target. The desktop target is a Ryzen 7 5800XT, RTX 3090 with
@@ -41,7 +41,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   [`6c8cdfcf`](https://github.com/deucebucket/shadPS4/commit/6c8cdfcf) addresses [issue
   #149](https://github.com/deucebucket/shadPS4/issues/149) by making same-tick stream-buffer commits
   extend the last valid watch instead of reading the next free slot. The correction matches the
-  cursor/wait invariant also present on current upstream `main`.
+  cursor/wait invariant also present on current upstream `main`. Commit
+  [`0155d645`](https://github.com/deucebucket/shadPS4/commit/0155d645) then addresses [issue
+  #150](https://github.com/deucebucket/shadPS4/issues/150) by recording each stream buffer's final
+  bound once at the exact Vulkan submission tick instead of reading the scheduler timeline and
+  touching the watch vector on every commit.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
@@ -102,6 +106,12 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   correctness/build gate. Its concentrated profiler leaf shifted to the adjacent scheduler-tick
   load, and its bracket measured +0.39% post-load but -2.06% tail FPS. It is retained as a bounded
   correctness fix with no performance claim.
+- **Proven:** issue #150 removes that per-commit scheduler-tick read and vector access. The exact
+  commit binary passed 9/9 focused lock/watch tests, 142/142 Deck tests, the portable Linux build,
+  and an isolated title run with 696 preloaded pipelines, zero compilation/regeneration, exit 0,
+  and an unchanged live profile. Its bracket measured +0.82% post-load FPS, +0.43% tail FPS, and
+  -0.49% tail mean frame time with neutral p95. It is retained as a CPU-efficiency change, not a
+  material FPS claim.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue

@@ -1,0 +1,77 @@
+inFAMOUS Second Son submit-boundary stream-watch proof
+Captured: 2026-08-24, 7:32 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/150
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: 0155d645c3077fded4a04a57cf2f24a63b48cea7
+
+SCOPE
+- Each stream buffer now stores only its latest committed upper bound in the high-frequency path.
+- The scheduler records that bound against the exact tick assigned to Vulkan submission.
+- Ring-buffer wrap records a pending bound before the current and previous watch arrays are swapped.
+- Full watch storage retains the pending bound and retries after vector growth.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+RUNTIME CENSUS
+- Stream buffer: 12,386,304 commits; 12,348,229 same-buffer extensions (99.6926%); 38,075 new
+  watches; zero full-storage events.
+- Upload buffer: 106,496 commits; 96,649 same-buffer extensions (90.7536%); 9,847 new watches; zero
+  full-storage events.
+
+EXACT BINARIES
+- Cursor-corrected control SHA-256: 3debc135b0d22f024259b672672962e53edcd61b42ca37058e72d858376f753d
+- Pre-commit A/B candidate SHA-256: 9fc8b6d921f0814f29ec1102ea85efbafbb1b0717241874407d027bd991b62c3
+- Exact commit candidate SHA-256: 63fa0a0c815dbbd54eb169157c49bb8668fa8dcdc554219f6ae314f459ddae8d
+- Exact embedded description: v.0.18.0-231-g0155d645
+
+EXACT HARDWARE-CYCLE PROFILE
+- Total samples: 7,593; lost samples: 0.
+- GpuComm samples: 2,511.
+- PendingStreamBufferWatch::Commit: 345/2,511 (13.74%).
+- The old CurrentTick atomic-load and watch-vector leaves are absent.
+- Raw TSV SHA-256: a4cc6956688599732fc4742ec3c6be0411fdb0b51a967da4089d70cd8fb472cc
+- Maps SHA-256: 68959d81c38ad7e2f1d44b2c2de688ed34e4a2a3ee4ce976d9f7119be32688b1
+- Threads SHA-256: 76f99a5b7062455d7c42d3667196225c2251b204ec4927b18a6f102805ffa83a
+- Symbolized report SHA-256: 511a7ba5d240e64727790da6d6a502f1e229cfa5bffc3d2cc3d6273b9b9e7690
+
+CORRECTNESS AND BUILD GATES
+- Focused stream-watch tests: 4/4 passed.
+- Focused atomic-lock and stream-watch tests: 9/9 passed.
+- Existing Deck Python suite: 142/142 passed.
+- Portable optimized Linux executable: built successfully.
+- Exact commit smoke and profile: exit 0, 696 pipelines preloaded, zero graphics/compute/guest shader
+  compiles, zero cache regenerations, and live title profile unchanged.
+
+ALTERNATING WARMED BRACKET
+All four legs ran for 45 seconds, reached the same loaded 1920x1080 scene, exited status 0,
+preloaded 696 pipelines, compiled zero graphics/compute/guest shaders, regenerated no cache, and
+left the live title profile unchanged.
+
+Candidate A
+- Post-load: 29.45 FPS; mean 37.51 ms; p95 50.01 ms; 1% low 19.98 FPS.
+- Tail: 28.31 FPS; mean 36.16 ms; p95 49.99 ms; 1% low 19.98 FPS.
+
+Control A
+- Post-load: 29.01 FPS; mean 38.11 ms; p95 50.00 ms; 1% low 19.99 FPS.
+- Tail: 27.89 FPS; mean 36.84 ms; p95 50.01 ms; 1% low 19.99 FPS.
+
+Candidate B
+- Post-load: 29.35 FPS; mean 37.74 ms; p95 50.00 ms; 1% low 19.99 FPS.
+- Tail: 28.22 FPS; mean 36.31 ms; p95 50.00 ms; 1% low 19.99 FPS.
+
+Control B
+- Post-load: 29.31 FPS; mean 35.57 ms; p95 50.00 ms; 1% low 19.98 FPS.
+- Tail: 28.40 FPS; mean 35.99 ms; p95 50.00 ms; 1% low 19.99 FPS.
+
+AGGREGATE
+- Candidate/control post-load FPS: 29.400 / 29.160 (+0.8230%).
+- Candidate/control post-load mean frame time: 37.625 / 36.840 ms (+2.1308%; noisy load spike).
+- Candidate/control tail FPS: 28.265 / 28.145 (+0.4264%).
+- Candidate/control tail mean frame time: 36.235 / 36.415 ms (-0.4943%).
+- Post-load and tail p95 frame time: effectively neutral at 49.99-50.01 ms.
+
+DECISION
+Retain submit-boundary watch recording as a bounded CPU-efficiency change. It removes the repeated
+scheduler timeline read and vector access while preserving exact wait ticks and wrap behavior. The
+small FPS and frame-time movement is neutral to slightly positive but does not support a material
+end-to-end throughput claim.
