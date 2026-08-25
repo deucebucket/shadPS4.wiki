@@ -50,6 +50,10 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   #151](https://github.com/deucebucket/shadPS4/issues/151) by removing the duplicate pending-bound
   store and avoiding repeated writes to an already-set pending flag. Its alternating bracket
   measured +1.68% post-load FPS and -1.60% post-load mean frame time without lowering quality.
+  Commit [`e54a96d9`](https://github.com/deucebucket/shadPS4/commit/e54a96d9) then addresses [issue
+  #152](https://github.com/deucebucket/shadPS4/issues/152) by committing lowered compute
+  shared-memory Stream reservations before descriptor binding, fixing an omission also present on
+  current upstream `main`.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
@@ -122,6 +126,11 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   measured +1.68% post-load FPS, -1.60% post-load mean frame time, and +0.43% tail FPS. Hardware
   sampling did not improve, so this remains a small CPU-efficiency cleanup rather than a material
   profiler or throughput claim.
+- **Proven:** issue #152 restores the missing `Commit()` after the lowered compute shared-memory
+  fallback maps and zeroes a Stream reservation. Its focused test passes 1/1, the Deck suite passes
+  143/143, the optimized Linux build passes, and the exact binary smoke preloaded 615 pipelines
+  with zero compiles/regenerations and clean exit. A temporary first-hit probe observed zero fallback
+  binds in this loaded scene, so no Second Son visual or performance effect is claimed.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue

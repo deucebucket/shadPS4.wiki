@@ -1,0 +1,66 @@
+shadPS4 shared-memory stream reservation proof
+Captured: 2026-08-24, 8:10 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/152
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: e54a96d986d885d0c55ca7ed61290c5123980946
+
+SCOPE
+- Compute shared memory lowered to a storage buffer now commits its zeroed Stream utility-buffer
+  reservation before descriptor binding.
+- This is a renderer correctness fix shared with current upstream, not a title-specific speed patch.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+PROVEN SOURCE DEFECT
+- StreamBuffer::Map reserves at the current offset without advancing it.
+- StreamBuffer::Commit flushes non-coherent writes, advances the offset, and marks the final bound
+  for submission-watch tracking.
+- The SharedMemory descriptor branch previously performed Map, memset, and descriptor binding
+  without Commit. A later reservation before submission could reuse and overwrite that range.
+- Current upstream main at 7fb1a530c15415097836521fec6f3483e27c81ae contained the same omission.
+
+FIX AND REGRESSION GUARD
+- Commit e54a96d986d885d0c55ca7ed61290c5123980946 enforces Map -> zero -> Commit -> bind.
+- The focused source-contract regression passes 1/1 and fails if the SharedMemory branch omits or
+  reorders the commit.
+- The complete Deck Python suite passes 143/143.
+- Python byte compilation, Ruff, and whitespace checks pass.
+- The changed Vulkan translation unit compiles, and the complete optimized Linux executable links
+  with -O2 -g -DNDEBUG.
+
+EXACT CLEAN BINARY
+- SHA-256: deeaab643a1efc28f44acc03f0602fde7a83f368e86ce2831e0a5075ad47d3aa.
+- Embedded description: v.0.18.0-235-ge54a96d9.
+
+SECOND SON ISOLATED SMOKE
+- The exact-revision cache preloaded 615 pipelines.
+- Graphics pipeline compiles: 0.
+- Compute pipeline compiles: 0.
+- Guest shader compiles: 0.
+- Cache regenerations: 0.
+- Emulator exit status: 0.
+- Live title profile unchanged: true.
+- Pipeline summary SHA-256:
+  8bd31e6027f508417e76ffb5a4c6cc1bf22046e2da891ac428eda880ffccc41f.
+- Performance summary SHA-256:
+  aa3c1de21024072810b5f53c5907453c38cac71c0c348122adb332a749af08e6.
+
+TITLE-ACTIVATION PROBE
+- A temporary first-hit log was added locally, built with the same embedded revision, and never
+  committed.
+- The bounded loaded-scene run preloaded 615 pipelines, compiled and regenerated nothing, reached
+  the registered 1920x1080 game buffers, exited 0, and left the live profile unchanged.
+- The first-hit marker occurred zero times.
+- The temporary probe was removed. Rebuilding restored the exact clean binary SHA-256 above.
+
+DECISION
+Retain the fix because the missing commit violates the StreamBuffer reservation contract and can
+alias or fail to flush lowered shared-memory storage on affected shaders. The current Second Son
+scene did not exercise the fallback, so no title-specific correctness, visual, or performance gain
+is claimed from this bounded run.
+
+UNKNOWN / NEXT
+- Other Second Son scenes or shaders may exercise the fallback; the 25-second unattended scene does
+  not prove whole-game non-use.
+- Interactive traversal/combat/cutscene coverage remains required before claiming the title never
+  reaches this path.

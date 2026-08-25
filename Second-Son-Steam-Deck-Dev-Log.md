@@ -1,6 +1,46 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 7:53 PM CDT**
+Last updated: **2026-08-24, 8:10 PM CDT**
+
+## Shared-memory stream reservation — issue #152 / PR #139 — 2026-08-24, 8:10 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** the compute SharedMemory descriptor branch mapped and zeroed a
+  Stream utility-buffer range, then bound it without `Commit()`. `Map()` does not advance the ring;
+  `Commit()` advances it, flushes non-coherent writes, and records its submitted bound. Commit
+  [`e54a96d9`](https://github.com/deucebucket/shadPS4/commit/e54a96d9) restores
+  `Map → zero → Commit → bind`. Current upstream `main` at `7fb1a530` contains the same omission.
+- **Correctness — Proven:** the focused source-contract test passes 1/1, the complete Deck suite
+  passes 143/143, Python byte compilation/Ruff/whitespace pass, the Vulkan translation unit
+  compiles, and the complete optimized Linux executable links with `-O2 -g -DNDEBUG`.
+- **Runtime safety — Proven:** exact clean binary SHA-256
+  `deeaab643a1efc28f44acc03f0602fde7a83f368e86ce2831e0a5075ad47d3aa` embeds
+  `v.0.18.0-235-ge54a96d9`. Its isolated Second Son smoke preloaded 615 pipelines with zero
+  graphics/compute/guest shader compiles, zero regenerations, exit 0, and an unchanged live profile.
+- **Title boundary — Proven:** a temporary, uncommitted first-hit probe recorded zero SharedMemory
+  fallback binds in the 25-second loaded scene. The probe was removed, and rebuilding restored the
+  exact clean binary hash.
+- **Why — Inference:** missing `Commit()` can let a later reservation reuse lowered shared-memory
+  storage before submission and can omit a non-coherent flush. Restoring the contract is correct,
+  but this bounded title scene provides no evidence of a Second Son visual or performance effect.
+- **Next / blocker — Unknown:** other scenes may exercise the fallback. Interactive traversal,
+  combat, and cutscenes remain necessary before making a whole-game activation claim. Resource
+  binding and driver work remain the active performance-attribution lane.
+
+| Gate | Result |
+|---|---:|
+| Focused source contract | 1/1 passed |
+| Complete Deck suite | 143/143 passed |
+| Optimized Linux build | Passed |
+| Warm pipelines / new compiles | 615 / 0 |
+| Exit / live-profile mutation | 0 / none |
+| Loaded-scene fallback hits | 0 |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-shared-memory-stream-commit-proof.txt)
+contains the source/upstream proof, build and test gates, exact binary hash, isolated smoke, negative
+activation probe, and claim boundary. It contains no owned game bytes, cache contents, save data,
+virtual addresses, or private paths. Its SHA-256 is `b8ff529243a228f23df92842dbfcb8d5f781e03d2509c6aabcc622ec133949cc`.
 
 ## Pending stream-bound flag — issue #151 / PR #139 — 2026-08-24, 7:53 PM CDT
 
