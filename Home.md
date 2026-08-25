@@ -45,7 +45,11 @@ Every major result includes an **RR — Really Readable rundown** first, followe
   [`0155d645`](https://github.com/deucebucket/shadPS4/commit/0155d645) then addresses [issue
   #150](https://github.com/deucebucket/shadPS4/issues/150) by recording each stream buffer's final
   bound once at the exact Vulkan submission tick instead of reading the scheduler timeline and
-  touching the watch vector on every commit.
+  touching the watch vector on every commit. Commit
+  [`fbc64ee1`](https://github.com/deucebucket/shadPS4/commit/fbc64ee1) follows through on [issue
+  #151](https://github.com/deucebucket/shadPS4/issues/151) by removing the duplicate pending-bound
+  store and avoiding repeated writes to an already-set pending flag. Its alternating bracket
+  measured +1.68% post-load FPS and -1.60% post-load mean frame time without lowering quality.
 - **What it means:** the desktop path is visually correct in the captured scene, has a reusable
   same-binary warm cache, applies the measured readback improvement through the normal title
   profile, and now holds about 27 guest FPS in the unattended crash-site scene. This is a meaningful
@@ -112,6 +116,12 @@ absolute FPS reflects a heavier save location, so only the matched delta is comp
   and an unchanged live profile. Its bracket measured +0.82% post-load FPS, +0.43% tail FPS, and
   -0.49% tail mean frame time with neutral p95. It is retained as a CPU-efficiency change, not a
   material FPS claim.
+- **Proven:** issue #151 removes the duplicate pending upper-bound store and repeated pending-flag
+  write. The focused 9/9 and Deck 142/142 suites pass, and all four warmed bracket legs preloaded
+  696 pipelines with zero compilation/regeneration and clean exit. Candidate/control averages
+  measured +1.68% post-load FPS, -1.60% post-load mean frame time, and +0.43% tail FPS. Hardware
+  sampling did not improve, so this remains a small CPU-efficiency cleanup rather than a material
+  profiler or throughput claim.
 - **Proven:** the Release/O3 tuning candidate averaged 27.050733 guest FPS versus 26.882767 for its
   controls (+0.6248%), while a verified final-flag Zen 3 build averaged 26.534533 versus 26.662300
   (−0.4792%). Neither was deployed; [issue

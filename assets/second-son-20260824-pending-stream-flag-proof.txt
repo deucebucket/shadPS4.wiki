@@ -1,0 +1,88 @@
+inFAMOUS Second Son pending stream-bound flag proof
+Captured: 2026-08-24, 7:53 PM CDT
+Issue: https://github.com/deucebucket/shadPS4/issues/151
+Pull request: https://github.com/deucebucket/shadPS4/pull/139
+Implementation commit: fbc64ee1a7a0aaf76aa3d300a6739ed7e4f71a9a
+
+SCOPE
+- The stream buffer's authoritative offset is now supplied when the scheduler records a pending
+  watch at Vulkan submission.
+- The pending helper stores only whether unsubmitted data exists.
+- Repeated commits before the same submission no longer rewrite a duplicate upper bound or the
+  already-set pending flag.
+- No owned game bytes, shader/cache contents, save data, virtual addresses, or private paths are
+  included in this receipt.
+
+CODE AND ASSEMBLY PROOF
+- The pre-change commit path stored the new offset in the StreamBuffer, copied the same value to a
+  PendingStreamBufferWatch upper-bound field, and wrote the pending flag on every commit.
+- The candidate retains the authoritative StreamBuffer offset store. It tests the pending flag and
+  writes that flag only for the first commit before a submission. The duplicate 64-bit bound store
+  is absent.
+- Pending state is cleared only after a watch is appended or coalesced. A full watch array retains
+  pending state and retries after growth.
+
+EXACT SOURCE AND CANDIDATE
+- Implementation commit: fbc64ee1a7a0aaf76aa3d300a6739ed7e4f71a9a.
+- Pre-commit candidate executable SHA-256:
+  a6b8796cfafe00307218763b0f12616cbd60fa9cf8e896eee8de514113047f95.
+- The executable contains the implementation committed at fbc64ee1; its embedded description is
+  the implementation base v.0.18.0-231-g0155d645 because it was built before the source commit.
+- The complete optimized Linux executable linked successfully before commit. The committed source
+  then passed the focused and Deck test gates below.
+
+EXACT HARDWARE-CYCLE PROFILE
+- Total samples: 7,557; lost samples: 0.
+- GpuComm samples: 2,518.
+- StreamBuffer::Commit pending-flag branch: 374/2,518 (14.85%).
+- The removed duplicate upper-bound store is absent from candidate assembly.
+- The prior submit-boundary binary attributed 345/2,511 GpuComm samples (13.74%) to the pending
+  upper-bound store. The candidate sample share is higher, so no profiler-residency gain is claimed.
+- Raw TSV SHA-256: ffeca87a05542b0ebf7efb7a6ede16abeb6e2d5fb113b22498c6fdac0e8e9bd3.
+- Maps SHA-256: 7a33b96ee78787a7a1c93c3d585b547e9a4fc5684d432bd7b60f4199f746b6a9.
+- Threads SHA-256: 0a75a104d0601e9184397d1149f7370aff6bcf63a4ca5ac972e1e0468b678cbb.
+- Symbolized report SHA-256:
+  07b584bdb92a08ecdd95278c4330c730e131a21b0d43442061403067ba5199d6.
+
+CORRECTNESS AND BUILD GATES
+- Focused stream-watch tests: 4/4 passed.
+- Focused atomic-lock and stream-watch tests: 9/9 passed.
+- Existing Deck Python suite: 142/142 passed.
+- Portable optimized Linux executable: built successfully.
+- Candidate smoke and profile: exit 0, 696 pipelines preloaded, zero graphics/compute/guest shader
+  compiles, zero cache regenerations, and live title profile unchanged.
+
+ALTERNATING WARMED BRACKET
+All four legs ran for 45 seconds, reached the same loaded 1920x1080 scene, exited status 0,
+preloaded 696 pipelines, compiled zero graphics/compute/guest shaders, regenerated no cache, and
+left the live title profile unchanged.
+
+Candidate A
+- Post-load: 29.89 FPS; mean 35.14 ms; p95 50.01 ms.
+- Tail: 28.32 FPS; mean 36.15 ms; p95 50.01 ms.
+
+Control A
+- Post-load: 29.15 FPS; mean 35.82 ms; p95 50.00 ms.
+- Tail: 27.98 FPS; mean 36.69 ms; p95 49.99 ms.
+
+Candidate B
+- Post-load: 29.50 FPS; mean 37.36 ms; p95 50.01 ms.
+- Tail: 27.70 FPS; mean 37.17 ms; p95 50.01 ms.
+
+Control B
+- Post-load: 29.26 FPS; mean 37.86 ms; p95 50.00 ms.
+- Tail: 27.80 FPS; mean 37.00 ms; p95 50.02 ms.
+
+AGGREGATE
+- Candidate/control post-load FPS: 29.695 / 29.205 (+1.6778%).
+- Candidate/control post-load mean frame time: 36.250 / 36.840 ms (-1.6015%).
+- Candidate/control tail FPS: 28.010 / 27.890 (+0.4303%).
+- Candidate/control tail mean frame time: 36.660 / 36.845 ms (-0.5021%).
+- Post-load and tail p95 frame time remained effectively neutral near 50.00 ms.
+
+DECISION
+Retain the pending-flag change as a small CPU-efficiency cleanup. Both alternating candidate legs
+beat their adjacent controls after load, and the aggregate FPS/frame-time movement is positive.
+The higher sampled leaf share prevents a profiler-residency claim, and the small end-to-end delta
+does not support a material throughput claim. Correctness, zero-compilation warm-cache behavior,
+and image quality are unchanged by construction and by the bounded runtime gates.

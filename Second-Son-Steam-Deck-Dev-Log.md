@@ -1,6 +1,45 @@
 # inFAMOUS Second Son — Steam Deck and Bazzite Dev Log
 
-Last updated: **2026-08-24, 7:32 PM CDT**
+Last updated: **2026-08-24, 7:53 PM CDT**
+
+## Pending stream-bound flag — issue #151 / PR #139 — 2026-08-24, 7:53 PM CDT
+
+### RR — Really Readable rundown
+
+- **What happened — Proven:** commit
+  [`fbc64ee1`](https://github.com/deucebucket/shadPS4/commit/fbc64ee1) keeps the StreamBuffer offset
+  authoritative at submission and reduces the pending helper to one flag. Candidate assembly
+  removes the duplicate 64-bit upper-bound store and avoids rewriting an already-set pending flag.
+- **Correctness — Proven:** the focused lock/watch suite passes 9/9, the complete Deck suite passes
+  142/142, and the optimized Linux executable links. The candidate smoke/profile exits 0, preloads
+  696 pipelines, compiles and regenerates nothing, and leaves the live title profile unchanged.
+- **Performance boundary — Proven:** an alternating candidate-control-candidate-control bracket
+  averaged 29.695 versus 29.205 post-load FPS (+1.68%) and 36.250 versus 36.840 ms mean frame time
+  (-1.60%). Final-ten-second averages were 28.010 versus 27.890 FPS (+0.43%) and 36.660 versus
+  36.845 ms (-0.50%); p95 remained neutral near 50 ms.
+- **Counter-signal — Proven:** the hardware profile attributes 374/2,518 GpuComm samples (14.85%)
+  to the shorter pending-flag branch versus 345/2,511 (13.74%) at the old pending-bound store. The
+  redundant store is demonstrably gone, but no profiler-residency gain is claimed.
+- **Why — Inference:** both alternating candidate legs beat their adjacent controls after load,
+  which supports retaining this small hot-path cleanup. The delta is not large enough for a
+  material throughput claim.
+- **Next / blocker — Unknown:** resource binding and driver work are the next CPU attribution
+  candidates. Interactive traversal, combat, long-session, controller/touch/QTE, audio, game-speed,
+  and texture activation remain open; none blocks another bounded Linux investigation.
+
+| Gate | Submit-boundary control | Pending-flag candidate | Result |
+|---|---:|---:|---|
+| Hardware-cycle GpuComm samples | 2,511 | 2,518 | Zero lost |
+| Concentrated pending leaf | 345 (13.74%) | 374 (14.85%) | No residency claim |
+| Post-load mean guest FPS | 29.205 | 29.695 | +1.68% |
+| Post-load mean frame time | 36.840 ms | 36.250 ms | -1.60% |
+| Tail mean guest FPS | 27.890 | 28.010 | +0.43% |
+| Focused / Deck tests | — | 9/9 / 142/142 | Passed |
+
+The [public aggregate receipt](https://raw.githubusercontent.com/wiki/deucebucket/shadPS4/assets/second-son-20260824-pending-stream-flag-proof.txt)
+contains the code/assembly boundary, executable/profile hashes, four-run bracket, test gates, and
+claim boundary. It contains no owned game bytes, cache contents, save data, virtual addresses, or
+private paths. Its SHA-256 is `348f3eca7024fe6e36abfd531ae1b251bfbefc5b29b46f1ae3e477f7a3a26570`.
 
 ## Submit-boundary stream-watch batching — issue #150 / PR #139 — 2026-08-24, 7:32 PM CDT
 
